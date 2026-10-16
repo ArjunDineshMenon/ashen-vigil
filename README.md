@@ -44,22 +44,28 @@ Progress is stored in this browser's local storage. Collecting loot, changing eq
 7. The Last Vigil — quiet sanctuary and checkpoint before the arena.
 8. The Gatekeeper's Hall — enormous explorable chamber and sealed door.
 
-Each milestone is committed separately. The opening three areas use original generated artwork composed with Canvas 2D; later areas retain their procedural scenery.
+Each milestone is committed separately. All eight areas now use original generated artwork composed with Canvas 2D, with woodland above ground and carved vaults below.
 
 All eight areas are implemented. See [the region layout](docs/REGION.md) for the route, optional paths and map-stage boundaries. The repository is private by default; the game itself is static and can later be hosted without a dedicated game server.
 
-## Cinematic opening
+## Cinematic graveyard
 
 The opening now includes textured rocky terrain with real slopes, layered woodland, drifting fog, animated fire, and a textured traveler. Press **G** to choose Standard or Low graphics; the choice saves locally. Artwork loading shows progress and supports keyboard retry if a download fails. Both modes keep the same terrain detail and gameplay.
 
+The remaining areas continue that treatment: the Bellkeeper's ruined tower, ornate tomb and key pedestal; the Sunken Ossuary's carved burial walls, bone pits and torchlit descent; the candlelit Last Vigil; and the Gatekeeper's enormous pillars, swaying lanterns and sealed stone door. Routes, loot, checkpoints and saves are preserved. Combat is still outside this stage.
+
 The title, pause menu, inventory, map, graphics, inscriptions and loot screens now share the castle-free graveyard art, dark stone treatment and ember accents. Menus support arrows, Enter, Tab / Shift+Tab and Escape, with responsive layouts and reduced-motion support. The title artwork is menu decoration; gameplay still uses separate terrain and scenery assets.
 
-See the [verification report and matching screenshots](docs/CINEMATIC-UPGRADE.md) and [artwork notes](docs/ARTWORK.md). Runtime artwork, including the menu backdrop, totals about 1.4 MiB. Sustained 60 fps on integrated graphics still needs a foreground laptop playtest; the automated preview throttles animation callbacks.
+See the [opening verification report](docs/CINEMATIC-UPGRADE.md), [remaining-area renders and checks](docs/DEPTHS-UPGRADE.md), and [artwork notes and prompts](docs/ARTWORK.md). Runtime artwork for the entire region, including the menu backdrop, totals about 2.36 MiB. Sustained 60 fps on integrated graphics still needs a foreground laptop playtest.
 
 ![Cinematic title screen](docs/previews/interface-title.jpg)
 
 ![Upgraded graveyard opening](docs/previews/cinematic-watchman.jpg)
 
+![Gatekeeper hall — offscreen production-renderer capture](docs/previews/depths-hall.jpg)
+
 ## Development
 
-`npm run check` checks every browser JavaScript file. `npm test` runs simulation and asset-loading tests using Node's built-in test runner. World geometry and interactions are in `src/world.js`; shared terrain sampling is in `src/terrain.js`; deterministic movement and game state are in `src/engine.js`. The textured opening renderer is in `src/cinematic.js`, layered over the existing `src/renderer.js`; UI is in `src/main.js`, with the cinematic theme in `interface.css`. Python/Pillow is only needed to repackage generated source artwork, not to run the game.
+Run `npm install` to install the optional development Canvas renderer. `npm run check` checks every browser JavaScript file. `npm test` runs 28 simulation, asset-loading and rendering checks using Node's built-in test runner. `npm run render` writes seven local scene views into `artifacts/region-upgrade`; these render the production scene code without a browser or access to the user's save. Playing the static game still needs no installed packages.
+
+World geometry and interactions are in `src/world.js`; shared terrain sampling is in `src/terrain.js`; deterministic movement and game state are in `src/engine.js`. The full-region renderer is in `src/depths.js`, extending `src/cinematic.js` and the common drawing loop in `src/renderer.js`. UI is in `src/main.js`, with the cinematic theme in `interface.css`. Python/Pillow is only needed to package generated source artwork, not to run the game.

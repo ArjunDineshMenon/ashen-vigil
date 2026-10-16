@@ -28,6 +28,12 @@ export class Renderer extends OpeningRenderer {
   textureWeight() { return 1; }
   texturedPlatform() { return true; }
   texturedObject() { return true; }
+  sky() {
+    if (!this.weight || this.cam.y < 610) super.sky();
+  }
+  farScenery() {
+    if (!this.weight || this.cam.y < 610) super.farScenery();
+  }
   prop(id, x, y, w, h, alpha = 1) {
     const c = this.ctx;
     c.save();
@@ -210,7 +216,7 @@ export class Renderer extends OpeningRenderer {
       this.prop("sarcophagus", o.x, o.y, 175, 85);
     } else if (o.type === "bell") {
       c.save(); c.translate(o.x, o.y - 145);
-      const ringing = clamp(1 - (this.time - this.bellRangAt) / 7);
+      const ringing = this.time >= this.bellRangAt ? clamp(1 - (this.time - this.bellRangAt) / 7) : 0;
       c.rotate(Math.sin(this.time * 3.6) * (.012 + ringing * .28));
       this.prop("bell", 0, 145, 92, 120);
       c.restore();

@@ -1,5 +1,7 @@
 # Cinematic opening — implementation and verification
 
+This report records the opening upgrade and its earlier browser checks. The remaining five areas were subsequently upgraded as documented in [the full-region follow-up](DEPTHS-UPGRADE.md); statements below about their older scenery describe the earlier milestone.
+
 The Unmarked Tomb, Fallen Watchman and Broken Procession now use separate textured terrain, trees, graves, the angel statue, an arch, coffin and loot chest. An articulated textured traveler, four-frame photographic fire, fog banks, embers, contact shadows and three parallax woodland layers replace the opening's flat-shape treatment. There are no background castles. The other five areas retain their established scenery and interactions, with a crossfade near the Bellkeeper's Grounds.
 
 Terrain profiles use local `[x, heightOffset]` points. `surfaceHeight()` is shared by physical collision, textured terrain outlines, prop bases and checkpoint placement. Gentle slopes support ground-following; faces over 30° block ordinary walking. The established gaps, lower recovery path, optional upper sword and later dungeon route are preserved. Existing save version and object IDs are unchanged.
