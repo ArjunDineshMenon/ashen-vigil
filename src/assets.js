@@ -63,6 +63,24 @@ export class ArtAssets {
     ];
     if (required.some((id) => !this.rects[id]))
       throw new Error("Artwork atlas is incomplete");
+    const atlas = this.images.atlas;
+    if (
+      atlas.naturalWidth > 2048 ||
+      atlas.naturalHeight > 2048 ||
+      Object.values(this.rects).some(
+        (r) =>
+          !Array.isArray(r) ||
+          r.length !== 4 ||
+          r.some((n) => !Number.isFinite(n)) ||
+          r[0] < 0 ||
+          r[1] < 0 ||
+          r[2] <= 0 ||
+          r[3] <= 0 ||
+          r[0] + r[2] > atlas.naturalWidth ||
+          r[1] + r[3] > atlas.naturalHeight,
+      )
+    )
+      throw new Error("Artwork atlas coordinates are invalid");
     this.ready = true;
   }
   sprite(ctx, id, x, y, w, h) {

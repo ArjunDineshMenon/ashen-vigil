@@ -150,6 +150,12 @@ export class Renderer extends LegacyRenderer {
       return;
     }
     const c = this.ctx;
+    if (this.weight < 1) {
+      c.save();
+      c.globalAlpha = 1 - this.weight;
+      super.midScenery();
+      c.restore();
+    }
     c.save();
     c.globalAlpha = this.weight;
     const start = Math.floor((this.cam.x - 500) / 400);
@@ -279,7 +285,7 @@ export class Renderer extends LegacyRenderer {
     return result;
   }
   platform(p) {
-    if (!this.weight || p.x >= 6000) {
+    if (!this.weight || p.x >= 6380) {
       super.platform(p);
       return;
     }
@@ -311,6 +317,38 @@ export class Renderer extends LegacyRenderer {
     }
     const c = this.ctx,
       a = this.assets;
+    if (this.weight < 1) {
+      c.save();
+      c.globalAlpha = 1 - this.weight;
+      super.object(o);
+      c.restore();
+    }
+    if (o.type === "corpse") {
+      c.save();
+      c.translate(o.x, o.y - 7);
+      c.rotate(-Math.PI / 2);
+      a.sprite(c, "torso", -15, -20, 34, 40);
+      a.sprite(c, "head", -10, -35, 22, 23);
+      a.sprite(c, "leg", -6, 13, 14, 28);
+      a.sprite(c, "arm", 10, -15, 9, 25);
+      c.restore();
+      const fright = clamp(1 - Math.abs(this.game.player.x - o.x) / 300);
+      c.save();
+      c.strokeStyle = "#061018";
+      c.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const x = o.x + 10 + i * 22 + Math.sin(i + this.time) * fright * 65,
+          y = o.y - 20 - fright * 100 - i * 10,
+          wing = Math.sin(this.time * 10 + i) * 7;
+        c.beginPath();
+        c.moveTo(x - 10, y - wing);
+        c.lineTo(x, y);
+        c.lineTo(x + 10, y - wing);
+        c.stroke();
+      }
+      c.restore();
+      return;
+    }
     c.save();
     c.globalAlpha = this.weight;
     const types = {
@@ -399,6 +437,7 @@ export class Renderer extends LegacyRenderer {
     c.save();
     c.translate(p.x + p.w / 2, feet);
     c.scale(p.facing, 1);
+    c.globalAlpha = this.weight;
     c.shadowColor = "#b3c7d4";
     c.shadowBlur = 1.2;
     if (p.invulnerable > 0 && Math.floor(this.time * 20) % 2)
@@ -498,6 +537,20 @@ export class Renderer extends LegacyRenderer {
     // Foreground roots and grass scroll faster; they stay below the foot line.
     c.save();
     c.translate(-this.cam.x * 1.08, -this.viewY);
+    for (const x of [-260, 1900, 3550, 5900]) {
+      const screen = x - this.cam.x * 1.08;
+      if (screen + 420 < 0 || screen > this.width) continue;
+      const ground = this.floorAt(Math.max(0, x));
+      if (!ground) continue;
+      c.globalAlpha = 0.38 * this.weight;
+      c.drawImage(
+        this.silhouette,
+        x,
+        surfaceHeight(ground, Math.max(0, x)) - 280,
+        420,
+        620,
+      );
+    }
     const start = Math.floor((this.cam.x * 1.08) / 170) - 1;
     for (let i = start; i < start + 10; i++) {
       const x = i * 170,

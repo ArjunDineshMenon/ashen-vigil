@@ -6,6 +6,19 @@ import { surfaceHeight } from "../src/terrain.js";
 const step = (game, n = 60, input = {}) => {
   for (let i = 0; i < n; i++) game.update(1 / 60, input);
 };
+test("effect bursts stay within the quality budget and reuse expired particles", () => {
+  const g = new Game();
+  g.particleLimit = 45;
+  g.burst(0, 0, 200, "#fff");
+  assert.equal(g.particles.length, 45);
+  const first = g.particles[0];
+  step(g, 90);
+  assert.equal(g.particles.length, 0);
+  assert.equal(g.particlePool.length, 45);
+  g.burst(0, 0, 45, "#fff");
+  assert.ok(g.particles.includes(first));
+  assert.equal(g.particlePool.length, 0);
+});
 test("spawn settles safely on the clearing floor", () => {
   const g = new Game();
   step(g);

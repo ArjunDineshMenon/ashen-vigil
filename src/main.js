@@ -542,7 +542,12 @@ $("modal").addEventListener("click", (e) => {
   }
 });
 function frame(now) {
-  if (now - last > 0 && now - last < 100 && started && !modal) {
+  if (
+    now - last > 0 &&
+    started &&
+    !modal &&
+    document.visibilityState === "visible"
+  ) {
     frameTimes.push(now - last);
     if (frameTimes.length > 300) frameTimes.shift();
   }
@@ -589,7 +594,9 @@ export function performanceSnapshot() {
   return {
     ...renderer.metrics(),
     frames: times.length,
-    fps: 1000 / (times.reduce((a, b) => a + b, 0) / (times.length || 1)),
+    fps: times.length
+      ? 1000 / (times.reduce((a, b) => a + b, 0) / times.length)
+      : null,
     frameMsP95: times[Math.floor(times.length * 0.95)] || 0,
   };
 }
