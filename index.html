@@ -1,40 +1,109 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#080e13">
-  <meta name="description" content="Explore the Forsaken Graveyard. A dark, keyboard-only platforming adventure with hidden relics and forgotten sanctuaries.">
-  <title>Ashen Vigil — The Forsaken Graveyard</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <main id="game" aria-label="Ashen Vigil exploration game">
-    <canvas id="scene" aria-label="Side-scrolling graveyard. Use A and D to move, Space to jump, E to interact." tabindex="0"></canvas>
-    <div class="grain" aria-hidden="true"></div>
-    <header id="hud" hidden>
-      <div class="vitals"><span class="sigil">♜</span><div><div class="vital-label">THE UNFORSAKEN <span id="health-text">100 / 100</span></div><div class="health-track"><div id="health-bar"></div></div><div class="equipment" id="equipment">Empty hands <span>·</span> Traveler’s rags</div></div></div>
-      <div class="top-right"><div class="chapter">I <span>/</span> THE FORSAKEN GRAVEYARD</div><div class="tools"><button id="inventory-button"><kbd>I</kbd> Inventory</button><button id="map-button"><kbd>M</kbd> Map</button><button id="audio-button"><kbd>O</kbd> Sound off</button><button id="pause-button" aria-label="Pause"><kbd>Esc</kbd></button></div></div>
-    </header>
-    <section id="title-screen" class="title-screen">
-      <div class="edition">A KINGDOM FORGOTTEN. A FLAME REMAINS.</div>
-      <div class="ornament">◇</div>
-      <h1>ASHEN<span>VIGIL</span></h1>
-      <p class="subtitle">THE FORSAKEN GRAVEYARD</p>
-      <p class="intro">Beneath these stones, something still waits.<br>Follow the flame. Descend into the forgotten.</p>
-      <button id="start-button" class="primary">Enter the graveyard <kbd>↵</kbd></button>
-      <div class="title-controls"><span><kbd>A</kbd><kbd>D</kbd> move</span><span><kbd>Space</kbd> jump</span><span><kbd>E</kbd> interact</span></div>
-      <footer><span>CHAPTER I · EXPLORATION</span><span>BEST EXPERIENCED WITH HEADPHONES</span></footer>
-    </section>
-    <aside id="objective" hidden><div class="eyebrow">THE PILGRIMAGE</div><p id="objective-text">Kindle the resting flame.</p><div id="objective-detail">A sanctuary for those who have no grave.</div></aside>
-    <div id="area-banner" aria-hidden="true"><span id="area-number"></span><h2 id="area-name"></h2><div class="banner-rule"></div></div>
-    <div id="toast" role="status" aria-live="polite"></div>
-    <div id="interaction" hidden><kbd>E</kbd><span></span></div>
-    <div id="bottom-hud" hidden><div class="bottom-controls"><span><kbd>A</kbd><kbd>D</kbd> Move</span><span><kbd>Space</kbd> Jump / double jump</span><span><kbd>L</kbd> Dash</span><span><kbd>Q</kbd> Heal <b id="heals">0</b></span></div><div class="saved" id="save-state">LOCAL PROGRESS</div></div>
-    <div id="tutorial" hidden></div>
-    <div id="modal" class="modal" hidden><section class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div id="modal-eyebrow" class="eyebrow"></div><h2 id="modal-title"></h2><div id="modal-body"></div><div id="modal-actions"></div></section></div>
-    <div id="fade" aria-hidden="true"></div>
-  </main>
-  <script type="module" src="src/main.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#080e13" />
+    <meta
+      name="description"
+      content="Explore the Forsaken Graveyard. A dark, keyboard-only platforming adventure with hidden relics and forgotten sanctuaries."
+    />
+    <title>Ashen Vigil — The Forsaken Graveyard</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="game" aria-label="Ashen Vigil exploration game">
+      <canvas
+        id="scene"
+        aria-label="Side-scrolling graveyard. Use A and D to move, Space to jump, E to interact."
+        tabindex="0"
+      ></canvas>
+      <div class="grain" aria-hidden="true"></div>
+      <header id="hud" hidden>
+        <div class="vitals">
+          <span class="sigil">♜</span>
+          <div>
+            <div class="vital-label">
+              THE UNFORSAKEN <span id="health-text">100 / 100</span>
+            </div>
+            <div class="health-track"><div id="health-bar"></div></div>
+            <div class="equipment" id="equipment">
+              Empty hands <span>·</span> Traveler’s rags
+            </div>
+          </div>
+        </div>
+        <div class="top-right">
+          <div class="chapter">I <span>/</span> THE FORSAKEN GRAVEYARD</div>
+          <div class="tools">
+            <button id="inventory-button"><kbd>I</kbd> Inventory</button
+            ><button id="map-button"><kbd>M</kbd> Map</button
+            ><button id="audio-button"><kbd>O</kbd> Sound off</button
+            ><button id="pause-button" aria-label="Pause">
+              <kbd>Esc</kbd>
+            </button>
+          </div>
+        </div>
+      </header>
+      <section id="title-screen" class="title-screen">
+        <div class="edition">A KINGDOM FORGOTTEN. A FLAME REMAINS.</div>
+        <div class="ornament">◇</div>
+        <h1>ASHEN<span>VIGIL</span></h1>
+        <p class="subtitle">THE FORSAKEN GRAVEYARD</p>
+        <p class="intro">
+          Beneath these stones, something still waits.<br />Follow the flame.
+          Descend into the forgotten.
+        </p>
+        <button id="start-button" class="primary">
+          Enter the graveyard <kbd>↵</kbd>
+        </button>
+        <div class="title-controls">
+          <span><kbd>A</kbd><kbd>D</kbd> move</span
+          ><span><kbd>Space</kbd> jump</span><span><kbd>E</kbd> interact</span>
+        </div>
+        <footer>
+          <span>CHAPTER I · EXPLORATION</span
+          ><span>BEST EXPERIENCED WITH HEADPHONES</span>
+        </footer>
+      </section>
+      <aside id="objective" hidden>
+        <div class="eyebrow">THE PILGRIMAGE</div>
+        <p id="objective-text">Kindle the resting flame.</p>
+        <div id="objective-detail">
+          A sanctuary for those who have no grave.
+        </div>
+      </aside>
+      <div id="area-banner" aria-hidden="true">
+        <span id="area-number"></span>
+        <h2 id="area-name"></h2>
+        <div class="banner-rule"></div>
+      </div>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="interaction" hidden><kbd>E</kbd><span></span></div>
+      <div id="bottom-hud" hidden>
+        <div class="bottom-controls">
+          <span><kbd>A</kbd><kbd>D</kbd> Move</span
+          ><span><kbd>Space</kbd> Jump / double jump</span
+          ><span><kbd>L</kbd> Dash</span
+          ><span><kbd>Q</kbd> Heal <b id="heals">0</b></span>
+        </div>
+        <div class="saved" id="save-state">LOCAL PROGRESS</div>
+      </div>
+      <div id="tutorial" hidden></div>
+      <div id="modal" class="modal" hidden>
+        <section
+          class="modal-content"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-title"
+        >
+          <div id="modal-eyebrow" class="eyebrow"></div>
+          <h2 id="modal-title"></h2>
+          <div id="modal-body"></div>
+          <div id="modal-actions"></div>
+        </section>
+      </div>
+      <div id="fade" aria-hidden="true"></div>
+    </main>
+    <script type="module" src="src/main.js"></script>
+  </body>
 </html>

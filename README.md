@@ -16,20 +16,20 @@ Open http://127.0.0.1:4173. The game is also a static site: serve the repository
 
 ## Controls
 
-| Action | Key |
-| --- | --- |
-| Move | A / D or left / right arrows |
-| Run | Shift + move |
-| Jump / double jump | Space (hold for height) |
-| Dash | L |
-| Drop through thin platforms | S + Space |
-| Climb | W / S or up / down arrows |
-| Interact / rest / collect | E |
-| Drink healing draught | Q |
-| Inventory / equip | I, arrows, Enter |
-| Region map | M |
-| Pause | Esc |
-| Toggle sound | O |
+| Action                      | Key                          |
+| --------------------------- | ---------------------------- |
+| Move                        | A / D or left / right arrows |
+| Run                         | Shift + move                 |
+| Jump / double jump          | Space (hold for height)      |
+| Dash                        | L                            |
+| Drop through thin platforms | S + Space                    |
+| Climb                       | W / S or up / down arrows    |
+| Interact / rest / collect   | E                            |
+| Drink healing draught       | Q                            |
+| Inventory / equip           | I, arrows, Enter             |
+| Region map                  | M                            |
+| Pause                       | Esc                          |
+| Toggle sound                | O                            |
 
 Progress is stored in this browser's local storage. Collecting loot, changing equipment, resting and discovering a location saves progress. Reloading starts at the last resting flame. The pause menu offers a return to checkpoint and a confirmed new game. Sound is off until enabled.
 
@@ -45,6 +45,8 @@ Progress is stored in this browser's local storage. Collecting loot, changing eq
 8. The Gatekeeper's Hall — enormous explorable chamber and sealed door.
 
 Each milestone is committed separately. All scenery and character art are original procedural Canvas drawings.
+
+All eight areas are implemented. See [the region layout](docs/REGION.md) for the route, optional paths and map-stage boundaries. The repository is private by default; the game itself is static and can later be hosted without a dedicated game server.
 
 ## Development
 
