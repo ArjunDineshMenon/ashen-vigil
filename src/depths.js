@@ -9,7 +9,7 @@ export class Renderer extends OpeningRenderer {
   constructor(canvas) {
     super(canvas);
     this.outdoorEnd = 8400;
-    this.cinematicEnd = 12600;
+    this.cinematicEnd = 13800;
     this.bellRangAt = -100;
   }
   prepare() {
@@ -138,7 +138,20 @@ export class Renderer extends OpeningRenderer {
   object(o) {
     if (!this.weight || !this.texturedObject(o) || o.x < 6000) { super.object(o); return; }
     const c = this.ctx;
-    if (o.type === "bones") {
+    if (o.type === "sanctuary") {
+      this.prop("burial-bay", o.x - 30, o.y, 420, 515, .56);
+      for (const x of [o.x - 265, o.x + 265]) this.prop("pillar", x, o.y, 92, 545, .75);
+      this.prop("sarcophagus", o.x + 230, o.y, 145, 66, .48);
+      this.light(o.x + 75, o.y - 150, 440, .7 + Math.sin(this.time * 5) * .025);
+      this.prop("banner", o.x - 245, o.y - 195, 65, 215, .7);
+      for (let i = 0; i < 9; i++) {
+        const x = o.x - 205 + i * 52;
+        const h = 11 + noise(i + 82) * 15;
+        c.fillStyle = "#b7aa8a"; c.fillRect(x - 2, o.y - h, 4, h);
+        this.fire(x, o.y - h + 2, 8, 15);
+        if (i % 3 === 0) this.light(x, o.y - h, 75, .23);
+      }
+    } else if (o.type === "bones") {
       this.prop("bones", o.x, o.y + 4, o.w, 80);
     } else if (o.type === "lever") {
       const open = this.game.state.flags.includes("shortcut-open");

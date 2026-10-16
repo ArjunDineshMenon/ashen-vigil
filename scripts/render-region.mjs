@@ -6,14 +6,14 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { Renderer } from "../src/depths.js";
 import { ART_FILES } from "../src/assets.js";
 import { Game, freshState } from "../src/engine.js";
-import { regionAt } from "../src/world.js";
+import { WORLD, regionAt } from "../src/world.js";
 
 export const VIEWS = {
   grounds: { x: 6790, feet: 640 },
-  tower: { x: 7900, feet: 185 },
+  tower: { x: 7990, feet: 185, key: false },
   descent: { x: 9320, feet: 990 },
-  ossuary: { x: 10900, feet: 1260 },
-  sanctuary: { x: 13250, feet: 1460 },
+  ossuary: { x: 11010, feet: 1260 },
+  sanctuary: { x: 13320, feet: 1460 },
   hall: { x: 15400, feet: 1460 },
   seal: { x: 17460, feet: 1460 },
 };
@@ -46,10 +46,11 @@ export function sceneGame(view, flags = ["dungeon-open", "shortcut-open"]) {
   const game = new Game(freshState());
   game.state.flags = flags;
   game.state.inventory = ["rusted-sword", "worn-armor", "dungeon-key"];
+  if (view.key === false) game.state.inventory = game.state.inventory.filter((id) => id !== "dungeon-key");
   game.state.equipped = { sword: "rusted-sword", armor: "worn-armor" };
   game.state.checkpoint = "vigil-flame";
   Object.assign(game.player, { x: view.x, y: view.feet - 54, grounded: true });
-  game.camera = { x: Math.max(0, view.x - 550), y: Math.max(-100, view.feet - 493) };
+  game.camera = { x: Math.min(WORLD.width - 1280, Math.max(0, view.x - 550)), y: Math.max(-100, view.feet - 493) };
   game.region = regionAt(view.x, view.feet);
   game.time = 13.4;
   return game;
