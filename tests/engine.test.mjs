@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game, freshState, restoreState, PHYSICS } from '../src/engine.js';
+import { objects, WORLD } from '../src/world.js';
+const step=(game,n=60,input={})=>{for(let i=0;i<n;i++)game.update(1/60,input);};
+test('spawn settles safely on the clearing floor',()=>{const g=new Game();step(g);assert.equal(g.player.y+g.player.h,640);assert.equal(g.state.health,100);assert.ok(g.player.grounded);});
+test('running accelerates and release brings the player to a stop',()=>{const g=new Game();step(g);step(g,30,{right:true,sprint:true});assert.equal(g.player.vx,PHYSICS.sprint);const x=g.player.x;step(g,30);assert.equal(g.player.vx,0);assert.ok(g.player.x>x);});
+test('jump height responds to release, double jump works, third jump is blocked',()=>{const a=new Game(),b=new Game();step(a);step(b);a.update(1/60,{jump:true});b.update(1/60,{jump:true});b.update(1/60,{jumpRelease:true});step(a,15);step(b,15);assert.ok(a.player.y<b.player.y-40);a.update(1/60,{jump:true});assert.equal(a.player.jumps,2);step(a,10);const vy=a.player.vy;a.update(1/60,{jump:true});assert.ok(a.player.vy>vy);});
+test('resting restores health and establishes the respawn position',()=>{const g=new Game();g.state.health=17;g.interact(objects.find(o=>o.id==='spawn-flame'));assert.equal(g.state.health,100);g.player.x=1000;g.player.y=WORLD.height+10;g.update(1/60);assert.equal(g.player.x,590);assert.equal(g.state.deaths,1);});
+test('corrupted or incompatible save data is sanitized',()=>{assert.deepEqual(restoreState({version:999}),freshState());const s=restoreState({version:1,checkpoint:'nope',inventory:['invalid'],opened:['missing'],heals:-100,equipped:{sword:'invalid'},flags:['admin']});assert.equal(s.checkpoint,null);assert.deepEqual(s.inventory,[]);assert.equal(s.heals,0);assert.deepEqual(s.flags,[]);});
