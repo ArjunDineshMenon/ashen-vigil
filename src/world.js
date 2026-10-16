@@ -1,4 +1,4 @@
-export const WORLD = { width: 13800, height: 2350, spawn: {x: 300, y: 585}, version: 1 };
+export const WORLD = { width: 17880, height: 2350, spawn: {x: 300, y: 585}, version: 1 };
 export const regions = [
   { id: 'tomb', name: 'The Unmarked Tomb', numeral: '01', x: 0, end: 1500, tone: 'graveyard', description: 'Where the forgotten awaken.' },
   { id: 'watchman', name: 'The Fallen Watchman', numeral: '02', x: 1500, end: 2750, tone: 'graveyard', description: 'A final watch. A blade left behind.' },
@@ -6,7 +6,8 @@ export const regions = [
   { id: 'grounds', name: 'The Bellkeeper’s Grounds', numeral: '04', x: 6000, end: 8400, tone: 'graveyard', description: 'A locked descent beneath the old bell.' },
   { id: 'bellkeeper', name: 'The Bellkeeper’s Tomb', numeral: '05', x: 7360, end: 8250, maxY: 420, tone: 'graveyard', description: 'The keeper’s key rests above the world.' },
   { id: 'ossuary', name: 'The Sunken Ossuary', numeral: '06', x: 8400, end: 12600, tone: 'crypt', description: 'The city of bones beneath the stones.' },
-  { id: 'vigil', name: 'The Last Vigil', numeral: '07', x: 12600, end: 13800, tone: 'sanctuary', description: 'One last flame before the silence breaks.' }
+  { id: 'vigil', name: 'The Last Vigil', numeral: '07', x: 12600, end: 13800, tone: 'sanctuary', description: 'One last flame before the silence breaks.' },
+  { id: 'hall', name: 'The Gatekeeper’s Hall', numeral: '08', x: 13800, end: 17881, tone: 'arena', description: 'The sealed road. The keeper’s endless watch.' }
 ];
 export const platforms = [
   { id: 'spawn-ground', x: -200, y: 640, w: 1750, h: 1600, kind: 'earth' },
@@ -47,7 +48,9 @@ export const platforms = [
   { id: 'bonepit-step-3', x: 11240, y: 1530, w: 120, h: 22, kind: 'crypt', oneWay: true },
   { id: 'bonepit-step-4', x: 11380, y: 1380, w: 100, h: 22, kind: 'crypt', oneWay: true },
   { id: 'shortcut-bridge', x: 8410, y: 460, w: 1785, h: 15, kind: 'bridge', oneWay: true, flag: 'shortcut-open' },
-  { id: 'vigil-floor', x: 12600, y: 1460, w: 1200, h: 890, kind: 'crypt' }
+  { id: 'vigil-floor', x: 12600, y: 1460, w: 1200, h: 890, kind: 'crypt' },
+  { id: 'arena-floor', x: 13800, y: 1460, w: 4080, h: 890, kind: 'crypt' },
+  { id: 'sealed-road-wall', x: 17600, y: 250, w: 280, h: 2100, kind: 'wall' }
 ];
 export const objects = [
   { id: 'coffin', type: 'coffin', x: 210, y: 640 },
@@ -96,7 +99,14 @@ export const objects = [
   { id: 'vigil-flame', type: 'flame', x: 13250, y: 1460, name: 'The Last Vigil' },
   { id: 'vigil-statue', type: 'statue', x: 13000, y: 1460, h: 240 },
   { id: 'vigil-inscription', type: 'inscription', x: 13520, y: 1460, title: 'The last vigil', text: 'Rest here. Beyond this arch, mercy has no name.\n\nThe Gatekeeper holds the sealed road. Those who fell before him return to this flame.\n\nFor now, the hall is silent. Enter freely. The gate will remain open until the encounter is built.' },
-  { id: 'vigil-exit-arch', type: 'arch', x: 13740, y: 1460, w: 220, h: 420 }
+  { id: 'vigil-exit-arch', type: 'arch', x: 13740, y: 1460, w: 220, h: 420 },
+  { id: 'hall-backdrop', type: 'hall', x: 15680, y: 1460, w: 3900 },
+  ...[14100,14700,15300,15900,16500,17100].map((x,i)=>({id:`hall-pillar-${i}`,type:'great-column',x,y:1460,h:850})),
+  ...[14380,15000,15600,16200,16800].map((x,i)=>({id:`hall-lantern-${i}`,type:'hanging-lantern',x,y:1110+i%2*40})),
+  { id: 'hall-left-statue', type: 'statue', x: 14050, y: 1460, h: 330 },
+  { id: 'hall-right-statue', type: 'statue', x: 17350, y: 1460, h: 360 },
+  { id: 'sealed-road', type: 'seal', x: 17530, y: 1460 },
+  { id: 'hall-entrance-note', type: 'inscription', x: 13950, y: 1460, title: 'The keeper of the road', text: 'Five kingdoms passed beneath this arch. None returned.\n\nThe Gatekeeper’s chamber stretches east. Walk its length, and find the ancient seal.\n\nThis is the end of the map stage. No encounter will begin, and the entrance remains open.' }
 ];
 export const items = {
   'rusted-sword': { name: 'Rusted Sword', type: 'sword', slot: 'sword', description: 'The watchman’s worn blade. Its edge is lost, but its purpose remains. A beginning, however humble.' },
@@ -109,6 +119,8 @@ export const ladders = [{ id: 'crypt-ladder', x: 6760, top: 620, bottom: 840 }, 
 export const gates = [{ id: 'dungeon-gate', x: 8250, y: -1000, w: 40, h: 1640, flag: 'dungeon-open' }];
 export function regionAt(x, y) { return regions.find(r=>r.maxY!==undefined&&x>=r.x&&x<r.end&&y<=r.maxY) || regions.find(r => r.maxY===undefined&&x >= r.x && x < r.end) || regions[0]; }
 export function objectiveFor(state) {
+  if(state.finished)return ['The seal holds. Your vigil continues.', 'Explore the paths you missed, or rest at the Last Vigil.'];
+  if(state.visited.includes('hall'))return ['Find the ancient seal.', 'Cross the burial hall. The Gatekeeper has yet to awaken.'];
   if(state.checkpoint==='vigil-flame')return ['Enter the Gatekeeper’s Hall.', 'The great chamber waits beyond the eastern arch.'];
   if(state.visited.includes('vigil'))return ['Rest at the Last Vigil.', 'Kindle your checkpoint before entering the hall.'];
   if(state.flags.includes('dungeon-open'))return ['Descend into the Sunken Ossuary.', 'Beneath the graveyard, the road continues.'];
