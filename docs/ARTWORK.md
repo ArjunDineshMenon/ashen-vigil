@@ -1,0 +1,13 @@
+# Opening artwork
+
+Generated with the built-in imagegen tool. The castle-free concept is a visual reference; it is not used as a flattened gameplay background.
+
+Runtime artwork is in `assets/graveyard`: a transparent object/texture atlas, a cloud-only sky, and crop coordinates. `concept-no-castles.webp` is reference-only and is not downloaded by the game. `scripts/pack-art.py` records the reproducible WebP packaging and sprite extraction; Pillow is needed only to repackage source PNGs.
+
+## Generation prompts
+
+**Castle-free reference edit:** Remove both distant castle/cathedral complexes from the supplied side-on prototype. Replace them with fog-shrouded leafless woodland, indistinct craggy hills, and low broken cemetery walls. Preserve the foreground graves, small angel statue, irregular rocky platforming terrain, traveler, open coffin, resting flame, loot chest, local small mausoleum and dungeon arch. Preserve cinematic photographic materials, moonlit clouds, wet mossy rock and frost-white grass. No text, watermark or UI.
+
+**Transparent atlas:** Create an exact 4 × 4 uniform sprite grid on a genuinely transparent square background. Photorealistic textured cinematic moonlit gothic graveyard, slate gray and dark moss, pale silver light, front-on side-scroller camera. Isolate every asset inside its cell. Row 1: two complete leafless gnarled trees, wet rock/moss swatch, earth/root swatch. Row 2: arched gravestone, stone cross, small bowed angel statue, ruined freestanding arch. Row 3: open stone coffin, closed iron-banded wooden chest, pale dead grass, hanging roots/moss. Row 4: side-profile traveler torso/cloak, hooded head, arm/hand, booted leg; all face right and form an articulated sprite. No labels, connecting ground, castles or other buildings.
+
+**Separate sky:** Wide photographic stormy night cloud texture with desaturated slate-blue charcoal clouds and pale moonlight at upper left. Detailed billowing mist, silver cloud edges and blue-gray low fog along the bottom. No ground, trees, architecture, castles, hills, objects or text. Intended behind separately composited forest and graveyard layers.
