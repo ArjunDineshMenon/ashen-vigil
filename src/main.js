@@ -1,6 +1,7 @@
 import { Game, freshState, restoreState, SAVE_KEY } from "./engine.js";
 import { WORLD, regions, objects, items, objectiveFor } from "./world.js";
 import { Renderer } from "./cinematic.js";
+import { enterOpening, checkpointName } from "./entry.js";
 const $ = (id) => document.getElementById(id);
 let saved = null;
 try {
@@ -25,18 +26,36 @@ const held = new Set(),
   released = new Set();
 let toastTimer, bannerTimer, audioContext, ambientGain;
 let nextAmbience = 0;
-const lootSymbols = { sword: "⚔", armor: "♜", key: "⚿", supply: "✧" };
-if (saved) $("start-button").innerHTML = "Continue your vigil <kbd>↵</kbd>";
-function start() {
+function titleEntry() {
+  const hasProgress = !!game.state.checkpoint || game.state.visited.length > 0;
+  $("continue-button").hidden = !hasProgress;
+  $("checkpoint-name").textContent = checkpointName(game.state);
+  $("entry-note").textContent = hasProgress
+    ? "Enter at the opening with your relics intact. Your resting flame is kept."
+    : "Follow the flame. Descend into the forgotten.";
+}
+titleEntry();
+function start(destination = "opening") {
   if (!renderer.assets.ready) {
     if (artworkFailed) loadArtwork();
     return;
   }
+  if (destination === "opening") enterOpening(game);
+  else if (destination === "checkpoint") {
+    // Returning from the title always honors the labelled saved flame.
+    const checkpoint = new Game(game.state);
+    game.player = checkpoint.player;
+    game.camera = checkpoint.camera;
+    game.region = null;
+    game.near = null;
+  }
   started = true;
+  held.clear();
+  pressed.clear();
   $("title-screen").hidden = true;
   for (const id of ["hud", "objective", "bottom-hud"]) $(id).hidden = false;
   $("scene").focus();
-  showArea(game.region || regions[0]);
+  showArea(regions.find((r) => r.name === (destination === "checkpoint" ? checkpointName(game.state) : regions[0].name)) || regions[0]);
   updateUI();
 }
 async function loadArtwork() {
@@ -44,25 +63,30 @@ async function loadArtwork() {
   loadingArtwork = true;
   artworkFailed = false;
   $("start-button").disabled = true;
+  $("continue-button").disabled = true;
   $("loading-state").hidden = false;
-  $("loading-state").textContent = "Preparing the graveyard · 0%";
+  $("loading-label").textContent = "Preparing the graveyard · 0%";
+  $("loading-progress").value = 0;
+  $("loading-progress").hidden = false;
   try {
     await renderer.assets.load((progress) => {
-      $("loading-state").textContent =
+      $("loading-progress").value = progress;
+      $("loading-label").textContent =
         `Preparing the graveyard · ${Math.round(progress * 100)}%`;
     });
     renderer.prepare();
     $("loading-state").hidden = true;
-    $("start-button").innerHTML =
-      (saved ? "Continue your vigil" : "Enter the graveyard") + " <kbd>↵</kbd>";
+    $("start-button").innerHTML = '<span>Enter the graveyard<small>The Unmarked Tomb</small></span><kbd>↵</kbd>';
   } catch {
     artworkFailed = true;
-    $("loading-state").textContent =
+    $("loading-label").textContent =
       "The artwork could not be loaded. Check your connection and retry.";
-    $("start-button").innerHTML = "Retry artwork <kbd>↵</kbd>";
+    $("loading-progress").hidden = true;
+    $("start-button").innerHTML = '<span>Retry artwork<small>Return to the graveyard</small></span><kbd>↵</kbd>';
   } finally {
     loadingArtwork = false;
     $("start-button").disabled = false;
+    $("continue-button").disabled = artworkFailed;
   }
 }
 function save() {
@@ -101,6 +125,7 @@ function showModal(
   actions = "<button data-close>Return <kbd>Esc</kbd></button>",
 ) {
   modal = type;
+  $("modal").dataset.screen = type;
   held.clear();
   pressed.clear();
   $("modal-title").textContent = title;
@@ -119,16 +144,30 @@ function closeModal() {
   $("modal").hidden = true;
   held.clear();
   pressed.clear();
-  $("scene").focus();
+  (started ? $("scene") : $("start-button")).focus();
 }
 function inventory() {
   selection = 0;
   renderInventory();
 }
+function artwork(id) {
+  const rect = renderer.assets.rects[id];
+  if (!rect) return "";
+  return `<svg viewBox="${rect.join(" ")}" aria-hidden="true"><image href="assets/graveyard/atlas.webp" width="1254" height="1254"/></svg>`;
+}
+function relicIcon(type) {
+  const paths = {
+    sword: '<path d="m10 38 5-5m0-8 11 11m-8-8L38 8l-3 13-13 13M8 40l5-1-4-4Z"/>',
+    armor: '<path d="m17 9-9 6 4 12 5-3-2 17h22l-2-17 5 3 4-12-9-6c0 9-18 9-18 0ZM26 22v14"/>',
+    key: '<circle cx="18" cy="16" r="9"/><path d="m24 23 16 17m-5-5 5-5m-10 0 5-5"/>',
+    supply: '<path d="M20 7h12v7l-3 4c14 16 12 24-3 24S9 34 23 18l-3-4ZM17 29h18M20 7V4h12v3"/>',
+  };
+  return `<svg class="relic-symbol" viewBox="0 0 52 48" aria-hidden="true">${paths[type] || paths.supply}</svg>`;
+}
 function renderInventory() {
   const list = game.state.inventory.map((id) => ({ id, ...items[id] }));
   const body = list.length
-    ? `<div class="item-grid">${list.map((it, i) => `<button class="item-row ${i === selection ? "selected" : ""}" data-equip="${it.id}">${it.name}${game.state.equipped[it.slot] === it.id ? '<span class="equipped">EQUIPPED</span>' : ""}<small>${it.description}</small></button>`).join("")}</div>`
+    ? `<div class="inventory-summary"><span>${list.length} relics carried</span><span>${game.state.heals} healing draughts</span></div><div class="item-grid">${list.map((it, i) => `<button class="item-row ${i === selection ? "selected" : ""}" data-equip="${it.id}"><span class="item-illustration">${relicIcon(it.type)}</span><span class="item-description">${game.state.equipped[it.slot] === it.id ? '<span class="equipped">EQUIPPED</span>' : ""}<span class="item-name">${it.name}</span><small>${it.description}</small></span></button>`).join("")}</div>`
     : '<p>You carry only the weight of waking.</p><p class="note">Search the graveyard for chests and forgotten relics.</p>';
   showModal(
     "inventory",
@@ -174,7 +213,14 @@ function renderPause() {
     "pause",
     "A moment in the dark",
     "PAUSED",
-    `<div class="pause-options"><button class="${selection === 0 ? "selected" : ""}" data-resume>Continue your vigil</button><button class="${selection === 1 ? "selected" : ""}" data-checkpoint>Return to the resting flame</button><button class="${selection === 2 ? "selected" : ""}" data-reset>Begin a new pilgrimage</button><button class="${selection === 3 ? "selected" : ""}" data-settings>Graphics · ${renderer.quality === "low" ? "Low" : "Standard"}</button></div><p class="note"><kbd>A</kbd> / <kbd>D</kbd> or arrows · Move &nbsp; <kbd>Shift</kbd> Run &nbsp; <kbd>Space</kbd> Jump twice<br><kbd>L</kbd> Dash &nbsp; <kbd>W</kbd> / <kbd>S</kbd> Climb &nbsp; <kbd>S</kbd> + <kbd>Space</kbd> Drop through ledges<br><kbd>E</kbd> Interact &nbsp; <kbd>Q</kbd> Heal &nbsp; <kbd>I</kbd> Inventory &nbsp; <kbd>M</kbd> Map &nbsp; <kbd>O</kbd> Sound &nbsp; <kbd>G</kbd> Graphics<br><br>Progress saves at interactions and discoveries. Falls return you to the last flame.<br>This chapter is an exploration prototype. Enemies and combat are not yet present.</p>`,
+    `<div class="pause-layout"><div class="pause-options">${[
+      ["resume", "Continue your vigil", "Return to the path"],
+      ["opening", "Revisit the Unmarked Tomb", "Explore the renewed opening · keep your progress"],
+      ["checkpoint", "Return to the resting flame", checkpointName(game.state)],
+      ["settings", "Through the mist", `Graphics · ${renderer.quality === "low" ? "Low" : "Standard"}`],
+      ["title", "Leave the path", "Return to the title screen"],
+      ["reset", "Begin a new pilgrimage", "Start over · erases this vigil"],
+    ].map(([action, label, detail], i) => `<button class="${selection === i ? "selected" : ""}" data-${action}><span>${label}<small>${detail}</small></span><span class="menu-mark" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span></button>`).join("")}</div><aside class="pause-aside"><div class="eyebrow">THE TRAVELER’S GUIDE</div><p>The flame remembers<br>where you rest.</p><div class="control-list"><span><kbd>A</kbd> <kbd>D</kbd> Move</span><span><kbd>Shift</kbd> Run</span><span><kbd>Space</kbd> Jump twice</span><span><kbd>L</kbd> Dash</span><span><kbd>W</kbd> <kbd>S</kbd> Climb</span><span><kbd>S</kbd> + <kbd>Space</kbd> Drop</span><span><kbd>E</kbd> Interact</span><span><kbd>Q</kbd> Heal</span><span><kbd>I</kbd> Relics</span><span><kbd>M</kbd> Map</span><span><kbd>O</kbd> Sound</span></div><p class="note">Progress saves at interactions and discoveries. Falls return you to your flame.</p><p class="note">Exploration chapter · combat arrives later.</p></aside></div>`,
     "<span><kbd>↑</kbd><kbd>↓</kbd> Select</span><span><kbd>↵</kbd> Confirm</span><button data-close>Return <kbd>Esc</kbd></button>",
   );
 }
@@ -194,13 +240,17 @@ function newGame() {
   showArea(regions[0]);
 }
 function selectPause() {
-  if (selection === 0) closeModal();
-  if (selection === 1) {
-    game.respawn();
-    closeModal();
-  }
-  if (selection === 2) confirmReset();
-  if (selection === 3) graphics();
+  $("modal-body").querySelectorAll(".pause-options button")[selection]?.click();
+}
+function title() {
+  closeModal();
+  started = false;
+  for (const id of ["hud", "objective", "bottom-hud", "tutorial", "interaction"]) $(id).hidden = true;
+  $("area-banner").classList.remove("visible");
+  $("toast").classList.remove("visible");
+  titleEntry();
+  $("title-screen").hidden = false;
+  $("start-button").focus();
 }
 function graphics() {
   selection = renderer.quality === "low" ? 1 : 0;
@@ -211,7 +261,7 @@ function renderGraphics() {
     "graphics",
     "Through the mist",
     "GRAPHICS",
-    `<div class="pause-options"><button class="${selection === 0 ? "selected" : ""}" data-quality="standard">Standard <small>Detailed fog, lighting and particles</small></button><button class="${selection === 1 ? "selected" : ""}" data-quality="low">Low <small>Less fog and fewer particles; lower rendering resolution</small></button></div><p class="note">Both modes keep the same terrain textures and gameplay. Changes are saved on this device.</p>`,
+    `<p class="screen-intro">Choose how the graveyard reveals itself.</p><div class="pause-options quality-options"><button class="${selection === 0 ? "selected" : ""}" data-quality="standard"><span>Standard <small>Layered mist · ember trails · full moonlight</small></span><span class="menu-mark" aria-hidden="true">I</span></button><button class="${selection === 1 ? "selected" : ""}" data-quality="low"><span>Low <small>Lighter fog · fewer embers · lower resolution</small></span><span class="menu-mark" aria-hidden="true">II</span></button></div><p class="note">Terrain detail and gameplay remain the same in both modes.<br>Your choice is remembered on this device.</p>`,
     "<span><kbd>↑</kbd><kbd>↓</kbd> Select</span><span><kbd>↵</kbd> Apply</span><button data-close>Return <kbd>Esc</kbd></button>",
   );
 }
@@ -311,7 +361,7 @@ function events() {
         "loot",
         it.name,
         "SOMETHING REMEMBERED",
-        `<div class="loot-icon">${lootSymbols[it.type] || "✧"}</div><p>${it.description}</p><p class="note">${e.count > 1 ? `Collected ×${e.count}. ` : ""}${it.slot ? "Added to your inventory. The first item in each slot equips automatically." : "Added to your belongings."}</p>`,
+        `<div class="loot-icon" aria-hidden="true">${artwork("chest")}</div><p>${it.description}</p><p class="note">${e.count > 1 ? `Collected ×${e.count}. ` : ""}${it.slot ? "Added to your inventory. The first item in each slot equips automatically." : "Added to your belongings."}</p>`,
         "<button data-close>Take it with you <kbd>E</kbd> / <kbd>↵</kbd></button>",
       );
     }
@@ -412,13 +462,16 @@ window.addEventListener("keydown", (e) => {
       "ArrowDown",
       "ArrowLeft",
       "ArrowRight",
-      "Tab",
     ].includes(e.code)
   )
     e.preventDefault();
   if (e.repeat) return;
-  if (!started) {
-    if (e.code === "Enter" || e.code === "Space") start();
+  if (e.code === "Tab" && (modal || !started)) {
+    e.preventDefault();
+    const scope = modal ? $("modal") : $("title-screen");
+    const buttons = [...scope.querySelectorAll("button:not(:disabled)")].filter((b) => !b.hidden);
+    const index = buttons.indexOf(document.activeElement);
+    buttons[(index + (e.shiftKey ? buttons.length - 1 : 1)) % buttons.length]?.focus();
     return;
   }
   if (e.code === "KeyO") {
@@ -441,6 +494,11 @@ window.addEventListener("keydown", (e) => {
         });
       return;
     }
+    if ((e.code === "Enter" || e.code === "Space") && e.target.closest?.("button")) {
+      e.preventDefault();
+      e.target.closest("button").click();
+      return;
+    }
     if (
       e.code === "Escape" ||
       (modal === "inventory" && e.code === "KeyI") ||
@@ -451,10 +509,10 @@ window.addEventListener("keydown", (e) => {
     }
     if (modal === "pause") {
       if (e.code === "ArrowDown" || e.code === "KeyS") {
-        selection = (selection + 1) % 4;
+        selection = (selection + 1) % 6;
         renderPause();
       } else if (e.code === "ArrowUp" || e.code === "KeyW") {
-        selection = (selection + 3) % 4;
+        selection = (selection + 5) % 6;
         renderPause();
       } else if (e.code === "Enter") selectPause();
     } else if (modal === "graphics") {
@@ -484,6 +542,21 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
+  if (!started) {
+    if (e.code === "KeyG") graphics();
+    else if (e.code === "KeyC" && !$("continue-button").hidden) start("checkpoint");
+    else if (["ArrowUp", "ArrowDown"].includes(e.code)) {
+      const buttons = [...$("title-screen").querySelectorAll(".title-menu button:not(:disabled)")].filter((b) => !b.hidden);
+      const index = buttons.indexOf(document.activeElement);
+      buttons[(index + (e.code === "ArrowUp" ? buttons.length - 1 : 1)) % buttons.length]?.focus();
+    } else if (e.code === "Enter" || e.code === "Space") {
+      e.preventDefault();
+      const button = e.target.closest?.("button");
+      if (button) button.click();
+      else start();
+    }
+    return;
+  }
   if (e.code === "Escape") {
     pause();
     return;
@@ -493,6 +566,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (e.code === "KeyI" || e.code === "Tab") {
+    e.preventDefault();
     inventory();
     return;
   }
@@ -519,7 +593,9 @@ document.addEventListener("visibilitychange", () => {
     if (!modal) pause();
   }
 });
-$("start-button").addEventListener("click", start);
+$("start-button").addEventListener("click", () => start());
+$("continue-button").addEventListener("click", () => start("checkpoint"));
+$("title-graphics-button").addEventListener("click", graphics);
 $("inventory-button").addEventListener("click", inventory);
 $("map-button").addEventListener("click", map);
 $("pause-button").addEventListener("click", pause);
@@ -534,6 +610,12 @@ $("modal").addEventListener("click", (e) => {
     game.respawn();
     closeModal();
   } else if (b.hasAttribute("data-reset")) confirmReset();
+  else if (b.hasAttribute("data-opening")) {
+    enterOpening(game);
+    closeModal();
+    showArea(regions[0]);
+    updateUI();
+  } else if (b.hasAttribute("data-title")) title();
   else if (b.hasAttribute("data-settings")) graphics();
   else if (b.dataset.quality) applyQuality(b.dataset.quality);
   else if (b.hasAttribute("data-new")) newGame();
@@ -584,7 +666,7 @@ function frame(now) {
   } else game.time += dt;
   pressed.clear();
   released.clear();
-  renderer.draw(game, { title: !started });
+  if (started) renderer.draw(game);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -10,6 +10,7 @@
     />
     <title>Ashen Vigil — The Forsaken Graveyard</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="interface.css" />
   </head>
   <body>
     <main id="game" aria-label="Ashen Vigil exploration game">
@@ -21,7 +22,7 @@
       <div class="grain" aria-hidden="true"></div>
       <header id="hud" hidden>
         <div class="vitals">
-          <span class="sigil">♜</span>
+          <span class="sigil" aria-hidden="true"><svg viewBox="0 0 32 44"><path d="M17 2c4 13-10 13-4 24-12-6-6-17 4-24Z"/><path d="M21 13c12 13 4 21-5 21-8 0-11-6-9-12 2 6 7 7 10 2 3-4 4-7 4-11Z"/><path d="M5 39h22M9 43h14"/></svg></span>
           <div>
             <div class="vital-label">
               THE UNFORSAKEN <span id="health-text">100 / 100</span>
@@ -46,27 +47,34 @@
         </div>
       </header>
       <section id="title-screen" class="title-screen">
-        <div class="edition">A KINGDOM FORGOTTEN. A FLAME REMAINS.</div>
-        <div class="ornament">◇</div>
-        <h1>ASHEN<span>VIGIL</span></h1>
-        <p class="subtitle">THE FORSAKEN GRAVEYARD</p>
-        <p class="intro">
-          Beneath these stones, something still waits.<br />Follow the flame.
-          Descend into the forgotten.
-        </p>
-        <div id="loading-state" role="status" aria-live="polite">
-          Preparing the graveyard · 0%
+        <div class="title-mist" aria-hidden="true"></div>
+        <div class="title-topline"><span>AN ASHEN WORLD</span><span>CHAPTER I</span></div>
+        <div class="title-copy">
+          <div class="edition">A KINGDOM FORGOTTEN. A FLAME REMAINS.</div>
+          <h1>ASHEN<span>VIGIL</span></h1>
+          <p class="subtitle">THE FORSAKEN GRAVEYARD</p>
+          <p class="intro">Beneath these stones, something still waits.</p>
+          <nav class="title-menu" aria-label="Enter the game">
+            <button id="start-button" class="primary" disabled>
+              <span>Enter the graveyard<small>The Unmarked Tomb</small></span><kbd>↵</kbd>
+            </button>
+            <button id="continue-button" class="secondary" hidden disabled>
+              <span>Continue your vigil<small id="checkpoint-name"></small></span><kbd>C</kbd>
+            </button>
+          </nav>
+          <p id="entry-note" class="entry-note">Follow the flame. Descend into the forgotten.</p>
+          <div id="loading-state" role="status" aria-live="polite">
+            <span id="loading-label">Preparing the graveyard · 0%</span>
+            <progress id="loading-progress" max="1" value="0" aria-label="Artwork loading progress"></progress>
+          </div>
+          <div class="title-controls">
+            <span><kbd>A</kbd><kbd>D</kbd> move</span><span><kbd>Space</kbd> jump</span><span><kbd>E</kbd> interact</span>
+          </div>
         </div>
-        <button id="start-button" class="primary">
-          Enter the graveyard <kbd>↵</kbd>
-        </button>
-        <div class="title-controls">
-          <span><kbd>A</kbd><kbd>D</kbd> move</span
-          ><span><kbd>Space</kbd> jump</span><span><kbd>E</kbd> interact</span>
-        </div>
+        <div class="title-location" aria-hidden="true"><span>I / THE UNMARKED TOMB</span><em>Even the forgotten leave a flame.</em></div>
         <footer>
           <span>CHAPTER I · EXPLORATION</span
-          ><span>BEST EXPERIENCED WITH HEADPHONES</span>
+          ><span>HEADPHONES RECOMMENDED · <button id="title-graphics-button">GRAPHICS <kbd>G</kbd></button></span>
         </footer>
       </section>
       <aside id="objective" hidden>

@@ -11,6 +11,7 @@ test("runtime artwork stays inside the 15 MB opening download budget", () => {
     "sky.webp",
     "flames.webp",
     "sprites.json",
+    "concept-no-castles.webp",
   ].reduce(
     (n, name) =>
       n +
