@@ -14,7 +14,7 @@ export class Renderer {
     window.addEventListener("resize", () => this.resize());
   }
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     this.canvas.width = Math.round(innerWidth * dpr);
     this.canvas.height = Math.round(innerHeight * dpr);
     this.width = Math.min(
@@ -151,11 +151,6 @@ export class Renderer {
       }
       c.lineTo(1400, base + 400);
       c.fill();
-    }
-    for (let i = -1; i < 9; i++) {
-      const x = i * 300 - (xoff % 300);
-      const h = 110 + hash(i + 42) * 120;
-      this.cathedral(x, base + 15, h, hash(i + 4));
     }
     for (let i = -1; i < 14; i++) {
       const x = i * 140 - ((this.cam.x * 0.3) % 140);

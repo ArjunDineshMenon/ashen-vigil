@@ -1,4 +1,4 @@
-import { surfaceHeight } from './terrain.js';
+import { surfaceHeight } from "./terrain.js";
 export const WORLD = {
   width: 17880,
   height: 2350,
@@ -583,26 +583,119 @@ export function regionAt(x, y) {
 
 // Endpoints stay aligned with the established gaps and neighboring regions.
 const profiles = {
-  'spawn-ground': [[0,0],[200,0],[360,-17],[430,-17],[550,0],[900,0],[1090,-27],[1300,9],[1510,0],[1750,0]],
-  'watchman-ground': [[0,0],[160,18],[330,-16],[450,-12],[520,0],[800,0],[1015,-20],[1200,0]],
-  'procession-start': [[0,0],[90,9],[180,-12],[280,0]],
-  'procession-1': [[0,0],[75,-7],[150,-7],[230,0]],
-  'procession-2': [[0,0],[65,-9],[150,5],[220,0]],
-  'procession-3': [[0,0],[85,-8],[180,-8],[250,0]],
-  'procession-4': [[0,0],[95,7],[180,-6],[250,0]],
-  'procession-5': [[0,0],[90,-8],[180,-8],[260,0]],
-  'procession-6': [[0,0],[70,6],[165,-8],[240,0]],
-  'procession-end': [[0,0],[100,-14],[220,0],[300,0]],
-  'recovery-path': [[0,0],[270,17],[550,-16],[900,12],[1300,-10],[1750,18],[2100,-12],[2480,0],[2640,0],[2850,0]],
-  'upper-route-1': [[0,0],[50,-7],[90,-7],[130,0]],
-  'upper-route-2': [[0,0],[65,-8],[100,-4],[140,0]],
-  'upper-route-cache': [[0,0],[90,-7],[210,0],[330,0],[440,0]],
+  "spawn-ground": [
+    [0, 0],
+    [200, 0],
+    [360, -17],
+    [430, -17],
+    [550, 0],
+    [900, 0],
+    [1090, -27],
+    [1300, 9],
+    [1510, 0],
+    [1750, 0],
+  ],
+  "watchman-ground": [
+    [0, 0],
+    [160, 18],
+    [330, -16],
+    [450, -12],
+    [520, 0],
+    [800, 0],
+    [1015, -20],
+    [1200, 0],
+  ],
+  "procession-start": [
+    [0, 0],
+    [90, 9],
+    [180, -12],
+    [280, 0],
+  ],
+  "procession-1": [
+    [0, 0],
+    [75, -7],
+    [150, -7],
+    [230, 0],
+  ],
+  "procession-2": [
+    [0, 0],
+    [65, -9],
+    [150, 5],
+    [220, 0],
+  ],
+  "procession-3": [
+    [0, 0],
+    [85, -8],
+    [180, -8],
+    [250, 0],
+  ],
+  "procession-4": [
+    [0, 0],
+    [95, 7],
+    [180, -6],
+    [250, 0],
+  ],
+  "procession-5": [
+    [0, 0],
+    [90, -8],
+    [180, -8],
+    [260, 0],
+  ],
+  "procession-6": [
+    [0, 0],
+    [70, 6],
+    [165, -8],
+    [240, 0],
+  ],
+  "procession-end": [
+    [0, 0],
+    [100, -14],
+    [220, 0],
+    [300, 0],
+  ],
+  "recovery-path": [
+    [0, 0],
+    [270, 17],
+    [550, -16],
+    [900, 12],
+    [1300, -10],
+    [1750, 18],
+    [2100, -12],
+    [2480, 0],
+    [2640, 0],
+    [2850, 0],
+  ],
+  "upper-route-1": [
+    [0, 0],
+    [50, -7],
+    [90, -7],
+    [130, 0],
+  ],
+  "upper-route-2": [
+    [0, 0],
+    [65, -8],
+    [100, -4],
+    [140, 0],
+  ],
+  "upper-route-cache": [
+    [0, 0],
+    [90, -7],
+    [210, 0],
+    [330, 0],
+    [440, 0],
+  ],
 };
-for(const platform of platforms) if(profiles[platform.id]) platform.surface=profiles[platform.id];
-for(const object of objects) {
-  if(object.x>=6000)continue;
-  const support=platforms.find(p=>p.y===object.y&&object.x>=p.x&&object.x<=p.x+p.w);
-  if(support){ object.terrainId=support.id; object.y=surfaceHeight(support,object.x); }
+for (const platform of platforms)
+  if (profiles[platform.id]) platform.surface = profiles[platform.id];
+for (const object of objects) {
+  if (object.x >= 6000) continue;
+  const support = platforms.find(
+    (p) => p.y === object.y && object.x >= p.x && object.x <= p.x + p.w,
+  );
+  if (support) {
+    object.terrainId = support.id;
+    object.y = surfaceHeight(support, object.x);
+  }
 }
 export function objectiveFor(state) {
   if (state.finished)

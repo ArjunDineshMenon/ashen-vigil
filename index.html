@@ -38,6 +38,7 @@
             <button id="inventory-button"><kbd>I</kbd> Inventory</button
             ><button id="map-button"><kbd>M</kbd> Map</button
             ><button id="audio-button"><kbd>O</kbd> Sound off</button
+            ><button id="graphics-button"><kbd>G</kbd> Graphics</button
             ><button id="pause-button" aria-label="Pause">
               <kbd>Esc</kbd>
             </button>
@@ -53,6 +54,9 @@
           Beneath these stones, something still waits.<br />Follow the flame.
           Descend into the forgotten.
         </p>
+        <div id="loading-state" role="status" aria-live="polite">
+          Preparing the graveyard · 0%
+        </div>
         <button id="start-button" class="primary">
           Enter the graveyard <kbd>↵</kbd>
         </button>

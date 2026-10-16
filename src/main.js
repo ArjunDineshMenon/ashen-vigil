@@ -1,6 +1,6 @@
 import { Game, freshState, restoreState, SAVE_KEY } from "./engine.js";
 import { WORLD, regions, objects, items, objectiveFor } from "./world.js";
-import { Renderer } from "./renderer.js";
+import { Renderer } from "./cinematic.js";
 const $ = (id) => document.getElementById(id);
 let saved = null;
 try {
@@ -8,6 +8,12 @@ try {
 } catch {}
 const game = new Game(restoreState(saved));
 const renderer = new Renderer($("scene"));
+try {
+  renderer.setQuality(localStorage.getItem("ashen-vigil-graphics-v1"));
+} catch {}
+let loadingArtwork = false,
+  artworkFailed = false;
+const frameTimes = [];
 let started = false,
   modal = null,
   selection = 0,
@@ -22,12 +28,42 @@ let nextAmbience = 0;
 const lootSymbols = { sword: "⚔", armor: "♜", key: "⚿", supply: "✧" };
 if (saved) $("start-button").innerHTML = "Continue your vigil <kbd>↵</kbd>";
 function start() {
+  if (!renderer.assets.ready) {
+    if (artworkFailed) loadArtwork();
+    return;
+  }
   started = true;
   $("title-screen").hidden = true;
   for (const id of ["hud", "objective", "bottom-hud"]) $(id).hidden = false;
   $("scene").focus();
   showArea(game.region || regions[0]);
   updateUI();
+}
+async function loadArtwork() {
+  if (loadingArtwork) return;
+  loadingArtwork = true;
+  artworkFailed = false;
+  $("start-button").disabled = true;
+  $("loading-state").hidden = false;
+  $("loading-state").textContent = "Preparing the graveyard · 0%";
+  try {
+    await renderer.assets.load((progress) => {
+      $("loading-state").textContent =
+        `Preparing the graveyard · ${Math.round(progress * 100)}%`;
+    });
+    renderer.prepare();
+    $("loading-state").hidden = true;
+    $("start-button").innerHTML =
+      (saved ? "Continue your vigil" : "Enter the graveyard") + " <kbd>↵</kbd>";
+  } catch {
+    artworkFailed = true;
+    $("loading-state").textContent =
+      "The artwork could not be loaded. Check your connection and retry.";
+    $("start-button").innerHTML = "Retry artwork <kbd>↵</kbd>";
+  } finally {
+    loadingArtwork = false;
+    $("start-button").disabled = false;
+  }
 }
 function save() {
   try {
@@ -136,7 +172,7 @@ function renderPause() {
     "pause",
     "A moment in the dark",
     "PAUSED",
-    `<div class="pause-options"><button class="${selection === 0 ? "selected" : ""}" data-resume>Continue your vigil</button><button class="${selection === 1 ? "selected" : ""}" data-checkpoint>Return to the resting flame</button><button class="${selection === 2 ? "selected" : ""}" data-reset>Begin a new pilgrimage</button></div><p class="note"><kbd>A</kbd> / <kbd>D</kbd> or arrows · Move &nbsp; <kbd>Shift</kbd> Run &nbsp; <kbd>Space</kbd> Jump twice<br><kbd>L</kbd> Dash &nbsp; <kbd>W</kbd> / <kbd>S</kbd> Climb &nbsp; <kbd>S</kbd> + <kbd>Space</kbd> Drop through ledges<br><kbd>E</kbd> Interact &nbsp; <kbd>Q</kbd> Heal &nbsp; <kbd>I</kbd> Inventory &nbsp; <kbd>M</kbd> Map &nbsp; <kbd>O</kbd> Sound<br><br>Progress saves at interactions and discoveries. Falls return you to the last flame.<br>This chapter is an exploration prototype. Enemies and combat are not yet present.</p>`,
+    `<div class="pause-options"><button class="${selection === 0 ? "selected" : ""}" data-resume>Continue your vigil</button><button class="${selection === 1 ? "selected" : ""}" data-checkpoint>Return to the resting flame</button><button class="${selection === 2 ? "selected" : ""}" data-reset>Begin a new pilgrimage</button><button class="${selection === 3 ? "selected" : ""}" data-settings>Graphics · ${renderer.quality === "low" ? "Low" : "Standard"}</button></div><p class="note"><kbd>A</kbd> / <kbd>D</kbd> or arrows · Move &nbsp; <kbd>Shift</kbd> Run &nbsp; <kbd>Space</kbd> Jump twice<br><kbd>L</kbd> Dash &nbsp; <kbd>W</kbd> / <kbd>S</kbd> Climb &nbsp; <kbd>S</kbd> + <kbd>Space</kbd> Drop through ledges<br><kbd>E</kbd> Interact &nbsp; <kbd>Q</kbd> Heal &nbsp; <kbd>I</kbd> Inventory &nbsp; <kbd>M</kbd> Map &nbsp; <kbd>O</kbd> Sound &nbsp; <kbd>G</kbd> Graphics<br><br>Progress saves at interactions and discoveries. Falls return you to the last flame.<br>This chapter is an exploration prototype. Enemies and combat are not yet present.</p>`,
     "<span><kbd>↑</kbd><kbd>↓</kbd> Select</span><span><kbd>↵</kbd> Confirm</span><button data-close>Return <kbd>Esc</kbd></button>",
   );
 }
@@ -162,6 +198,28 @@ function selectPause() {
     closeModal();
   }
   if (selection === 2) confirmReset();
+  if (selection === 3) graphics();
+}
+function graphics() {
+  selection = renderer.quality === "low" ? 1 : 0;
+  renderGraphics();
+}
+function renderGraphics() {
+  showModal(
+    "graphics",
+    "Through the mist",
+    "GRAPHICS",
+    `<div class="pause-options"><button class="${selection === 0 ? "selected" : ""}" data-quality="standard">Standard <small>Detailed fog, lighting and particles</small></button><button class="${selection === 1 ? "selected" : ""}" data-quality="low">Low <small>Less fog and fewer particles; lower rendering resolution</small></button></div><p class="note">Both modes keep the same terrain textures and gameplay. Changes are saved on this device.</p>`,
+    "<span><kbd>↑</kbd><kbd>↓</kbd> Select</span><span><kbd>↵</kbd> Apply</span><button data-close>Return <kbd>Esc</kbd></button>",
+  );
+}
+function applyQuality(value) {
+  renderer.setQuality(value);
+  try {
+    localStorage.setItem("ashen-vigil-graphics-v1", renderer.quality);
+  } catch {}
+  closeModal();
+  toast(`Graphics · ${renderer.quality === "low" ? "Low" : "Standard"}`);
 }
 function toggleSound() {
   sound = !sound;
@@ -367,7 +425,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (modal) {
     if (
-      !["pause", "inventory"].includes(modal) &&
+      !["pause", "inventory", "graphics"].includes(modal) &&
       ["ArrowDown", "ArrowUp", "PageDown", "PageUp"].includes(e.code)
     ) {
       e.preventDefault();
@@ -391,12 +449,18 @@ window.addEventListener("keydown", (e) => {
     }
     if (modal === "pause") {
       if (e.code === "ArrowDown" || e.code === "KeyS") {
-        selection = (selection + 1) % 3;
+        selection = (selection + 1) % 4;
         renderPause();
       } else if (e.code === "ArrowUp" || e.code === "KeyW") {
-        selection = (selection + 2) % 3;
+        selection = (selection + 3) % 4;
         renderPause();
       } else if (e.code === "Enter") selectPause();
+    } else if (modal === "graphics") {
+      if (["ArrowDown", "ArrowUp", "KeyW", "KeyS"].includes(e.code)) {
+        selection = 1 - selection;
+        renderGraphics();
+      }
+      if (e.code === "Enter") applyQuality(selection ? "low" : "standard");
     } else if (modal === "inventory") {
       if (e.code === "ArrowDown" || e.code === "ArrowRight") {
         selection = Math.min(game.state.inventory.length - 1, selection + 1);
@@ -420,6 +484,10 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.code === "Escape") {
     pause();
+    return;
+  }
+  if (e.code === "KeyG") {
+    graphics();
     return;
   }
   if (e.code === "KeyI" || e.code === "Tab") {
@@ -454,6 +522,7 @@ $("inventory-button").addEventListener("click", inventory);
 $("map-button").addEventListener("click", map);
 $("pause-button").addEventListener("click", pause);
 $("audio-button").addEventListener("click", toggleSound);
+$("graphics-button").addEventListener("click", graphics);
 $("modal").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
@@ -463,6 +532,8 @@ $("modal").addEventListener("click", (e) => {
     game.respawn();
     closeModal();
   } else if (b.hasAttribute("data-reset")) confirmReset();
+  else if (b.hasAttribute("data-settings")) graphics();
+  else if (b.dataset.quality) applyQuality(b.dataset.quality);
   else if (b.hasAttribute("data-new")) newGame();
   else if (b.dataset.equip) {
     game.equip(b.dataset.equip);
@@ -471,6 +542,10 @@ $("modal").addEventListener("click", (e) => {
   }
 });
 function frame(now) {
+  if (now - last > 0 && now - last < 100 && started && !modal) {
+    frameTimes.push(now - last);
+    if (frameTimes.length > 300) frameTimes.shift();
+  }
   const dt = Math.min(0.033, (now - last) / 1000);
   last = now;
   game.viewport = { width: renderer.width };
@@ -508,3 +583,14 @@ function frame(now) {
 requestAnimationFrame(frame);
 // Named export supports inspection by development tools without a global hook.
 export { game };
+export { renderer };
+export function performanceSnapshot() {
+  const times = [...frameTimes].sort((a, b) => a - b);
+  return {
+    ...renderer.metrics(),
+    frames: times.length,
+    fps: 1000 / (times.reduce((a, b) => a + b, 0) / (times.length || 1)),
+    frameMsP95: times[Math.floor(times.length * 0.95)] || 0,
+  };
+}
+loadArtwork();

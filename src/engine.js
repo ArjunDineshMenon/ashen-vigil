@@ -8,7 +8,12 @@ import {
   regionAt,
   regions,
 } from "./world.js";
-import { surfaceHeight, surfaceSlope, followsSurface, MAX_WALKABLE_SLOPE } from './terrain.js';
+import {
+  surfaceHeight,
+  surfaceSlope,
+  followsSurface,
+  MAX_WALKABLE_SLOPE,
+} from "./terrain.js";
 export const PHYSICS = {
   gravity: 1850,
   speed: 320,
@@ -92,15 +97,22 @@ export class Game {
     };
     this.near = null;
     this.particles = [];
+    this.particlePool = [];
+    this.particleLimit = 120;
     this.shake = 0;
   }
   makePlayer() {
     const cp = objects.find((o) => o.id === this.state.checkpoint);
-    const x=cp?.x??WORLD.spawn.x;
-    const support=platforms.find(p=>p.id===(cp?.terrainId||(!cp?'spawn-ground':null)));
+    const x = cp?.x ?? WORLD.spawn.x;
+    const support = platforms.find(
+      (p) => p.id === (cp?.terrainId || (!cp ? "spawn-ground" : null)),
+    );
     return {
       x,
-      y: (support?surfaceHeight(support,x+PHYSICS.width/2):(cp?.y??640)) - PHYSICS.height,
+      y:
+        (support
+          ? surfaceHeight(support, x + PHYSICS.width / 2)
+          : (cp?.y ?? 640)) - PHYSICS.height,
       vx: 0,
       vy: 0,
       w: PHYSICS.width,
@@ -142,7 +154,7 @@ export class Game {
     p.land = Math.max(0, p.land - dt);
     p.drop = Math.max(0, p.drop - dt);
     this.shake = Math.max(0, this.shake - dt * 20);
-    const previousX=p.x;
+    const previousX = p.x;
     if (input.jump) p.buffer = 0.14;
     else p.buffer = Math.max(0, p.buffer - dt);
     p.coyote = wasGrounded ? 0.12 : Math.max(0, p.coyote - dt);
@@ -204,24 +216,26 @@ export class Game {
         if (dir) p.facing = dir;
         p.vy = Math.min(PHYSICS.maxFall, p.vy + PHYSICS.gravity * dt);
       }
-      const solids=this.solids();
-      const wasFollowing=p.grounded&&p.vy>=0&&p.drop<=0;
+      const solids = this.solids();
+      const wasFollowing = p.grounded && p.vy >= 0 && p.drop <= 0;
       p.x += p.vx * dt;
-      if(wasFollowing){
-        const support=solids.find(s=>followsSurface(s,p,previousX,prevY+p.h));
-        if(support)p.y=surfaceHeight(support,p.x+p.w/2)-p.h;
+      if (wasFollowing) {
+        const support = solids.find((s) =>
+          followsSurface(s, p, previousX, prevY + p.h),
+        );
+        if (support) p.y = surfaceHeight(support, p.x + p.w / 2) - p.h;
       }
       for (const s of solids) {
-        if(s.oneWay||p.x+p.w<=s.x||p.x>=s.x+s.w)continue;
-        if(s.surface){
-          const top=surfaceHeight(s,p.x+p.w/2);
-          if(p.y<s.y+s.h&&p.y+p.h>top+2){
-            if(previousX+p.w<=s.x)p.x=s.x-p.w;
-            else if(previousX>=s.x+s.w)p.x=s.x+s.w;
-            else p.x=previousX;
-            p.vx=0;
+        if (s.oneWay || p.x + p.w <= s.x || p.x >= s.x + s.w) continue;
+        if (s.surface) {
+          const top = surfaceHeight(s, p.x + p.w / 2);
+          if (p.y < s.y + s.h && p.y + p.h > top + 2) {
+            if (previousX + p.w <= s.x) p.x = s.x - p.w;
+            else if (previousX >= s.x + s.w) p.x = s.x + s.w;
+            else p.x = previousX;
+            p.vx = 0;
           }
-        }else if(overlap(p,s)){
+        } else if (overlap(p, s)) {
           if (p.vx > 0) p.x = s.x - p.w;
           else if (p.vx < 0) p.x = s.x + s.w;
           p.vx = 0;
@@ -231,12 +245,18 @@ export class Game {
       p.y += p.vy * dt;
       p.grounded = false;
       for (const s of solids) {
-        if(p.x+p.w<=s.x||p.x>=s.x+s.w)continue;
-        const top=surfaceHeight(s,p.x+p.w/2);
-        const oldTop=surfaceHeight(s,previousX+p.w/2);
-        if(s.oneWay&&(p.drop>0||prevY+p.h>oldTop+3||p.vy<0))continue;
-        const tolerance=14+Math.abs(p.x-previousX)*MAX_WALKABLE_SLOPE;
-        if (p.vy >= 0 && p.y+p.h>=top && prevY+p.h<=top+tolerance && p.y<s.y+s.h) {
+        if (p.x + p.w <= s.x || p.x >= s.x + s.w) continue;
+        const top = surfaceHeight(s, p.x + p.w / 2);
+        const oldTop = surfaceHeight(s, previousX + p.w / 2);
+        if (s.oneWay && (p.drop > 0 || prevY + p.h > oldTop + 3 || p.vy < 0))
+          continue;
+        const tolerance = 14 + Math.abs(p.x - previousX) * MAX_WALKABLE_SLOPE;
+        if (
+          p.vy >= 0 &&
+          p.y + p.h >= top &&
+          prevY + p.h <= top + tolerance &&
+          p.y < s.y + s.h
+        ) {
           p.y = top - p.h;
           if (!wasGrounded && p.vy > 200) {
             p.land = 0.16;
@@ -244,9 +264,15 @@ export class Game {
             if (p.vy > 970 && p.y - prevY > 0) this.damage(12);
           }
           p.vy = 0;
-          p.grounded = Math.abs(surfaceSlope(s,p.x+p.w/2))<=MAX_WALKABLE_SLOPE;
+          p.grounded =
+            Math.abs(surfaceSlope(s, p.x + p.w / 2)) <= MAX_WALKABLE_SLOPE;
           p.jumps = 0;
-        } else if (p.vy < 0 && !s.oneWay && p.y<s.y+s.h && prevY>=s.y+s.h-1) {
+        } else if (
+          p.vy < 0 &&
+          !s.oneWay &&
+          p.y < s.y + s.h &&
+          prevY >= s.y + s.h - 1
+        ) {
           p.y = s.y + s.h;
           p.vy = 0;
         }
@@ -276,13 +302,16 @@ export class Game {
     );
     this.camera.x += (tx - this.camera.x) * (1 - Math.exp(-dt * 5));
     this.camera.y += (ty - this.camera.y) * (1 - Math.exp(-dt * 4));
+    let alive = 0;
     for (const a of this.particles) {
       a.x += a.vx * dt;
       a.y += a.vy * dt;
       a.vy += a.gravity * dt;
       a.life -= dt;
+      if (a.life > 0 && alive < this.particleLimit) this.particles[alive++] = a;
+      else this.particlePool.push(a);
     }
-    this.particles = this.particles.filter((a) => a.life > 0);
+    this.particles.length = alive;
   }
   nearest() {
     const p = this.player;
@@ -422,8 +451,9 @@ export class Game {
     this.emit("save");
   }
   burst(x, y, n, color) {
-    for (let i = 0; i < n; i++)
-      this.particles.push({
+    for (let i = 0; i < n && this.particles.length < this.particleLimit; i++) {
+      const particle = this.particlePool.pop() || {};
+      Object.assign(particle, {
         x,
         y,
         vx: (Math.random() - 0.5) * 180,
@@ -433,6 +463,8 @@ export class Game {
         maxLife: 1,
         color,
       });
+      this.particles.push(particle);
+    }
   }
 }
 export function overlap(a, b) {

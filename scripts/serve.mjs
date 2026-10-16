@@ -7,6 +7,9 @@ const types = {
   ".js": "text/javascript",
   ".css": "text/css",
   ".json": "application/json",
+  ".webp": "image/webp",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
 };
 const port = Number(process.env.PORT || 4173);
 http
