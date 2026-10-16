@@ -22,7 +22,7 @@ export function updateMotion(p, dt, previousX, wasGrounded, solids) {
   if (!p.motion) p.motion = { phase: 0, lean: 0, compression: 0,
     previousVX: p.vx, feet: [-1, 1].map(side => ({ x: center + side * 6, y: floor, stance: false, phase: 0 })) };
   const m = p.motion, speed = Math.abs(p.vx), moving = p.grounded && speed > 12 && !p.action;
-  const run = speed > 350, cycle = run ? 94 : 72, duty = run ? .46 : .58;
+  const run = speed > 240, cycle = run ? 136 : 76, duty = run ? .31 : .55;
   const acceleration = (p.vx - m.previousVX) / dt;
   const targetLean = clamp(p.vx / 1700 + acceleration / 18000, -.32, .32);
   m.lean += (targetLean - m.lean) * (1 - Math.exp(-dt * 12));

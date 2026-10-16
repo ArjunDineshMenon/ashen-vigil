@@ -2,7 +2,7 @@
 
 A keyboard-only, side-scrolling exploration game. Chapter I: **The Forsaken Graveyard**.
 
-The current stage builds the map, traversal, relics and rest points. No enemies, attacks, boss AI, multiplayer, advertising or purchases are included.
+The current stage builds the map, traversal, relics and rest points. The traveler can walk, sprint, double jump, dodge and perform a two-stroke sword combo. Enemies and boss AI are not yet included.
 
 ## Run
 
@@ -19,9 +19,10 @@ Open http://127.0.0.1:4173. The game is also a static site: serve the repository
 | Action                      | Key                          |
 | --------------------------- | ---------------------------- |
 | Move                        | A / D or left / right arrows |
-| Run                         | Shift + move                 |
+| Sprint                      | Shift + move                 |
 | Jump / double jump          | Space (hold for height)      |
-| Dash                        | L                            |
+| Dodge / air dash            | K or L                       |
+| Swing / return cut          | J, then J again during cut   |
 | Drop through thin platforms | S + Space                    |
 | Climb                       | W / S or up / down arrows    |
 | Interact / rest / collect   | E                            |
@@ -52,13 +53,15 @@ All eight areas are implemented. See [the region layout](docs/REGION.md) for the
 
 The opening now includes textured rocky terrain with real slopes, layered woodland, drifting fog, animated fire, and a textured traveler. Press **G** to choose Standard or Low graphics; the choice saves locally. Artwork loading shows progress and supports keyboard retry if a download fails. Both modes keep the same terrain detail and gameplay.
 
-The remaining areas continue that treatment: the Bellkeeper's ruined tower, ornate tomb and key pedestal; the Sunken Ossuary's carved burial walls, bone pits and torchlit descent; the candlelit Last Vigil; and the Gatekeeper's enormous pillars, swaying lanterns and sealed stone door. Routes, loot, checkpoints and saves are preserved. Combat is still outside this stage.
+The remaining areas continue that treatment: the Bellkeeper's ruined tower, ornate tomb and key pedestal; the Sunken Ossuary's carved burial walls, bone pits and torchlit descent; the candlelit Last Vigil; and the Gatekeeper's enormous pillars, swaying lanterns and sealed stone door. Routes, loot, checkpoints and saves are preserved. Enemies and boss encounters remain a later stage.
 
-The title, pause menu, inventory, map, graphics, inscriptions and loot screens now share the castle-free graveyard art, dark stone treatment and ember accents. Menus support arrows, Enter, Tab / Shift+Tab and Escape, with responsive layouts and reduced-motion support. The title artwork is menu decoration; gameplay still uses separate terrain and scenery assets.
+The title is a worn leather book cover; pause, inventory, map and graphics are parchment journal pages. Inscriptions, loot and messages are scrolls with warm paper, ink and rubric accents. Menus support arrows, Enter, Tab / Shift+Tab and Escape, with responsive layouts and reduced-motion support. The title artwork is menu decoration; gameplay still uses separate terrain and scenery assets.
 
-See the [opening verification report](docs/CINEMATIC-UPGRADE.md), [remaining-area renders and checks](docs/DEPTHS-UPGRADE.md), and [artwork notes and prompts](docs/ARTWORK.md). Runtime artwork for the entire region, including the menu backdrop, totals about 2.36 MiB. Sustained 60 fps on integrated graphics still needs a foreground laptop playtest.
+See the [opening verification report](docs/CINEMATIC-UPGRADE.md), [remaining-area renders and checks](docs/DEPTHS-UPGRADE.md), and [artwork notes and prompts](docs/ARTWORK.md). Runtime artwork for the entire region, including the menu backdrop, totals about 2.88 MiB including the new interface materials. Sustained 60 fps on integrated graphics still needs a foreground laptop playtest.
 
-![Cinematic title screen](docs/previews/interface-title.jpg)
+![Traveler poses — offscreen engine render](docs/previews/traveler-poses.png)
+
+See the [character implementation and verification](docs/CHARACTER-MECHANICS.md) and [interface artwork source prompts](docs/INTERFACE-ARTWORK.md).
 
 ![Upgraded graveyard opening](docs/previews/cinematic-watchman.jpg)
 
@@ -66,6 +69,6 @@ See the [opening verification report](docs/CINEMATIC-UPGRADE.md), [remaining-are
 
 ## Development
 
-Run `npm install` to install the optional development Canvas renderer. `npm run check` checks every browser JavaScript file. `npm test` runs 28 simulation, asset-loading and rendering checks using Node's built-in test runner. `npm run render` writes seven local scene views into `artifacts/region-upgrade`; these render the production scene code without a browser or access to the user's save. Playing the static game still needs no installed packages.
+Run `npm install` to install the optional development Canvas renderer. `npm run check` checks every browser JavaScript file. `npm test` runs 38 simulation, asset-loading and rendering checks using Node's built-in test runner. `npm run render` writes seven local scene views into `artifacts/region-upgrade`; these render the production scene code without a browser or access to the user's save. Playing the static game still needs no installed packages.
 
-World geometry and interactions are in `src/world.js`; shared terrain sampling is in `src/terrain.js`; deterministic movement and game state are in `src/engine.js`. The full-region renderer is in `src/depths.js`, extending `src/cinematic.js` and the common drawing loop in `src/renderer.js`. UI is in `src/main.js`, with the cinematic theme in `interface.css`. Python/Pillow is only needed to package generated source artwork, not to run the game.
+World geometry and interactions are in `src/world.js`; shared terrain sampling is in `src/terrain.js`; deterministic movement and game state are in `src/engine.js`. The full-region renderer is in `src/depths.js`, extending `src/cinematic.js` and the common drawing loop in `src/renderer.js`. UI is in `src/main.js`, with the cinematic base in `interface.css` and the book/scroll treatment in `manuscript.css`. `src/actions.js` holds timed actions, `src/motion.js` handles foot placement, `src/traveler.js` draws articulated poses and `src/fire.js` composites the resting flames. Python/Pillow is only needed to package generated source artwork, not to run the game.

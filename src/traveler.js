@@ -39,6 +39,7 @@ export function drawTraveler(renderer, p) {
     } else if (rest) foot = { x: (i ? 17 : -13), y: -1 };
     else if (roll) foot = { x: i ? 12 : -14, y: -12 };
     else if (p.climbing) foot = { x: i ? 9 : -8, y: -8 - (Math.sin(renderer.time * 8 + i * Math.PI) + 1) * 9 };
+    else if (p.jumps === 2 && p.vy < 0) foot = { x: i ? 16 : -13, y: i ? -18 : -7 };
     else foot = { x: i ? 13 : -9, y: p.vy < 0 ? (i ? -9 : -16) : (i ? -4 : -9) };
     const root = { x: hip.x + (i ? 3 : -3), y: hip.y };
     const knee = rest ? { x: i ? 16 : -1, y: -3 } : twoBone(root, foot, 17, 18, -1);
@@ -81,6 +82,7 @@ export function drawTraveler(renderer, p) {
   } else if (rest) hand = { x: 17, y: -9 };
   else if (roll) hand = { x: 11, y: -21 };
   else if (p.climbing) hand = { x: 12, y: -44 - Math.sin(renderer.time * 8) * 7 };
+  else if (!p.grounded) hand = { x: p.jumps === 2 ? 22 : 17, y: p.vy < 0 ? shoulder.y - 2 : shoulder.y + 8 };
   const elbow = twoBone(shoulder, hand, 12, 13, 1);
   segment("arm", shoulder, elbow, 8); segment("arm", elbow, hand, 7, 1);
   c.fillStyle = "#74736a"; c.beginPath(); c.arc(hand.x, hand.y, 2.5, 0, Math.PI * 2); c.fill();

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game } from "../src/engine.js";
+import { Game, PHYSICS } from "../src/engine.js";
 import { objects, platforms } from "../src/world.js";
 import { surfaceHeight } from "../src/terrain.js";
 
@@ -34,13 +34,15 @@ function go(g, x, floor, maxFrames = 1500) {
       drop ||
       (p.grounded && (Math.abs(dx) > 65 || targetFloor < p.y + p.h - 3)) ||
       (!p.grounded && p.jumps === 1 && p.vy > -35);
-    const brake = (p.vx * Math.abs(p.vx)) / (2 * 1680);
+    const brake = (p.vx * Math.abs(p.vx)) / (2 * (p.grounded ? PHYSICS.braking : PHYSICS.airControl));
     g.update(1 / 60, {
       right: dx - brake > 7,
       left: dx - brake < -7,
       jump,
       down: drop,
-      sprint: Math.abs(dx) > 160,
+      // Keep the running approach through flight; walking is now deliberately
+      // slower, so releasing sprint early is not a valid long-gap attempt.
+      sprint: !p.grounded || Math.abs(dx) > 160,
     });
     g.events.length = 0;
   }

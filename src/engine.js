@@ -18,10 +18,10 @@ import { advanceAction, beginAction, dodgeProtected } from "./actions.js";
 import { updateMotion } from "./motion.js";
 export const PHYSICS = {
   gravity: 1850,
-  speed: 320,
+  speed: 165,
   sprint: 445,
   acceleration: 1900,
-  braking: 2400,
+  braking: 2100,
   airControl: 1350,
   jump: 655,
   airJump: 610,
@@ -124,7 +124,7 @@ export class Game {
       w: PHYSICS.width,
       h: PHYSICS.height,
       facing: 1,
-      grounded: false,
+      grounded: true,
       jumps: 0,
       coyote: 0,
       buffer: 0,
@@ -251,7 +251,7 @@ export class Game {
         p.vy = 0;
       } else {
         const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-        const actionScale = p.action?.kind === "swing" ? .26 : 1;
+        const actionScale = p.action?.kind === "swing" ? (p.grounded ? .26 : .9) : 1;
         const target = dir * (input.sprint ? PHYSICS.sprint : PHYSICS.speed) * actionScale;
         const braking = !dir || Math.sign(p.vx) !== dir;
         const accel = p.grounded ? (braking ? PHYSICS.braking : PHYSICS.acceleration) : PHYSICS.airControl;

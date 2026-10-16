@@ -40,3 +40,14 @@ const detail=createCanvas(960,640),d=detail.getContext("2d");
 d.drawImage(canvas,490,420,250,167,0,0,960,640);
 await fs.writeFile(`${out}/rest-detail.png`,detail.toBuffer("image/png"));
 console.log(`Saved ten poses and resting scene to ${out}`);
+if (process.argv.includes("--motion")) {
+  const frames = `${out}/frames`; await fs.mkdir(frames, {recursive:true});
+  g=make();g.interact(objects.find(o=>o.id==="spawn-flame"));
+  for(let i=0;i<72;i++) {
+    g.camera={x:0,y:135};renderer.draw(g);
+    d.drawImage(canvas,460,400,300,200,0,0,960,640);
+    await fs.writeFile(`${frames}/${String(i).padStart(3,"0")}.png`,detail.toBuffer("image/png"));
+    step(g,5);
+  }
+  console.log(`Saved 24 fps rest animation frames to ${frames}`);
+}
