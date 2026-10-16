@@ -108,7 +108,9 @@ function showModal(
   $("modal-body").innerHTML = body;
   $("modal-actions").innerHTML = actions;
   $("modal").hidden = false;
-  const first = $("modal").querySelector("button");
+  const first =
+    $("modal").querySelector("button.selected") ||
+    $("modal").querySelector("button");
   first?.focus({ preventScroll: true });
   $("modal").querySelector(".modal-content").scrollTop = 0;
 }

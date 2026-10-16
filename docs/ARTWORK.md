@@ -2,7 +2,9 @@
 
 Generated with the built-in imagegen tool. The castle-free concept is a visual reference; it is not used as a flattened gameplay background.
 
-Runtime artwork is in `assets/graveyard`: a transparent object/texture atlas, a cloud-only sky, and crop coordinates. `concept-no-castles.webp` is reference-only and is not downloaded by the game. `scripts/pack-art.py` records the reproducible WebP packaging and sprite extraction; Pillow is needed only to repackage source PNGs.
+Runtime artwork is in `assets/graveyard`: a transparent object/texture atlas, cloud-only sky, transparent flame flipbook, and crop coordinates. `concept-no-castles.webp` is reference-only and is not downloaded by the game. `scripts/pack-art.py` records the reproducible WebP packaging and sprite extraction; Pillow is needed only to repackage source PNGs.
+
+The runtime set totals 1,075,589 bytes (about 1.03 MiB). Both sprite sheets are 1254 × 1254, below the 2048 × 2048 atlas limit. Terrain patterns use seeded, rotated, feathered patches wrapped across texture boundaries, then clip to the same piecewise-linear surface used by collision. Static terrain is cached in at most 36 culled chunks. Standard caps device pixel ratio at 1.5; Low caps it at 1, uses three fog banks instead of seven, fewer floating motes, and 45 pooled effect particles instead of 120.
 
 ## Generation prompts
 

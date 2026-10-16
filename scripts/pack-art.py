@@ -34,4 +34,5 @@ for index, name in enumerate(names):
 rects['rock'] = [660,42,235,240]
 rects['earth'] = [972,48,235,235]
 (out / 'sprites.json').write_text(json.dumps(rects, indent=2)+'\n',encoding='utf-8')
-print(json.dumps({'atlas':atlas.size,'runtime_bytes':sum((out/n).stat().st_size for n in ['atlas.webp','sky.webp','sprites.json']), 'sprites':len(rects)}))
+runtime = ['atlas.webp','sky.webp','sprites.json'] + (['flames.webp'] if (out/'flames.webp').exists() else [])
+print(json.dumps({'atlas':atlas.size,'runtime_bytes':sum((out/n).stat().st_size for n in runtime), 'sprites':len(rects)}))

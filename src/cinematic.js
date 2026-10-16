@@ -93,15 +93,35 @@ export class Renderer extends LegacyRenderer {
   }
   texturePattern(id) {
     const part = this.assets.cutout(id),
-      tile = canvas(part.width * 2, part.height * 2),
+      patch = canvas(256, 256),
+      p = patch.getContext("2d");
+    p.drawImage(part, 0, 0, 256, 256);
+    p.globalCompositeOperation = "destination-in";
+    const mask = p.createRadialGradient(128, 128, 65, 128, 128, 128);
+    mask.addColorStop(0, "#fff");
+    mask.addColorStop(1, "#fff0");
+    p.fillStyle = mask;
+    p.fillRect(0, 0, 256, 256);
+    const tile = canvas(512, 512),
       c = tile.getContext("2d");
-    for (let row = 0; row < 2; row++)
-      for (let col = 0; col < 2; col++) {
-        c.save();
-        c.translate(col ? part.width * 2 : 0, row ? part.height * 2 : 0);
-        c.scale(col ? -1 : 1, row ? -1 : 1);
-        c.drawImage(part, 0, 0);
-        c.restore();
+    c.fillStyle = id === "rock" ? "#21272a" : "#25251f";
+    c.fillRect(0, 0, 512, 512);
+    // Wrapped feathered patches remove hard seams without mirrored rock shapes.
+    for (let row = 0; row < 4; row++)
+      for (let col = 0; col < 4; col++) {
+        const seed = row * 4 + col + (id === "rock" ? 0 : 50),
+          x = col * 128 + rand(seed) * 50,
+          y = row * 128 + rand(seed + 21) * 50,
+          size = 240 + rand(seed + 3) * 60,
+          angle = rand(seed + 71) * Math.PI * 2;
+        for (const dx of [-512, 0, 512])
+          for (const dy of [-512, 0, 512]) {
+            c.save();
+            c.translate(x + dx, y + dy);
+            c.rotate(angle);
+            c.drawImage(patch, -size / 2, -size / 2, size, size);
+            c.restore();
+          }
       }
     return this.ctx.createPattern(tile, "repeat");
   }
