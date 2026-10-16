@@ -13,7 +13,9 @@ test("the entire region artwork stays inside the 15 MB download budget", () => {
       fs.statSync(new URL(`../assets/graveyard/${name}`, import.meta.url)).size,
     0,
   );
-  assert.ok(bytes < 15 * 1024 * 1024);
+  const interfaceBytes = ["parchment", "leather"].reduce((n, id) =>
+    n + fs.statSync(new URL(`../assets/interface/${id}.webp`, import.meta.url)).size, 0);
+  assert.ok(bytes + interfaceBytes < 15 * 1024 * 1024);
   assert.equal(Object.keys(rects).length, 16);
 });
 test("artwork failure can be retried and only complete valid assets become ready", async () => {

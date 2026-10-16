@@ -11,12 +11,13 @@
     <title>Ashen Vigil — The Forsaken Graveyard</title>
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="interface.css" />
+    <link rel="stylesheet" href="manuscript.css" />
   </head>
   <body>
     <main id="game" aria-label="Ashen Vigil exploration game">
       <canvas
         id="scene"
-        aria-label="Side-scrolling graveyard. Use A and D to move, Space to jump, E to interact."
+        aria-label="Side-scrolling graveyard. Use A and D to move, Shift to sprint, Space to jump twice, K or L to dodge, J to swing a sword, E to interact."
         tabindex="0"
       ></canvas>
       <div class="grain" aria-hidden="true"></div>
@@ -95,12 +96,15 @@
         <div class="bottom-controls">
           <span><kbd>A</kbd><kbd>D</kbd> Move</span
           ><span><kbd>Space</kbd> Jump / double jump</span
-          ><span><kbd>L</kbd> Dash</span
+          ><span><kbd>Shift</kbd> Sprint</span
+          ><span><kbd>K</kbd> Dodge</span
+          ><span><kbd>J</kbd> Sword</span
           ><span><kbd>Q</kbd> Heal <b id="heals">0</b></span>
         </div>
         <div class="saved" id="save-state">LOCAL PROGRESS</div>
       </div>
       <div id="tutorial" hidden></div>
+      <div id="action-state" aria-live="off"></div>
       <div id="modal" class="modal" hidden>
         <section
           class="modal-content"

@@ -1,0 +1,108 @@
+/* The interface is bound in leather; its messages are written on vellum. */
+:root { --paper: #d8be8f; --paper-ink: #342a20; --rubric: #742f26; }
+.title-screen { justify-content:flex-start; padding-top:60px; padding-bottom:30px; }
+.title-screen footer { position:static; margin-top:28px; width:100%; flex-shrink:0; }
+.title-copy {
+  width: 490px; padding: 34px 38px 32px 46px; flex-shrink: 0;
+  border: 1px solid #9e784c; border-radius: 4px 11px 11px 4px;
+  background: linear-gradient(90deg,#090705e8,#09070555 7%,#10090733 93%,#08050388), url("assets/interface/leather.webp") center / 470px;
+  box-shadow: -7px 0 0 #271a13, 5px 2px 0 #b39c74, 8px 3px 0 #655238, 12px 5px 0 #20110d, 0 25px 75px #000b,
+    inset 0 0 0 7px #190d0999, inset 0 0 0 9px #b48f4d40, inset 19px 0 14px #0009;
+}
+.title-copy::before { content: "✧"; display: block; color: #bc955a; font: 25px Georgia; text-align: center; margin: 0 0 16px; }
+.title-copy h1 { font-size: clamp(62px,6.6vw,90px); color: #d7bc84; text-shadow: 0 1px 0 #efdca769,0 3px 1px #000; letter-spacing: 7px; }
+.title-copy h1 span { letter-spacing: 20px; }
+.title-copy .edition { font-size: 7px; letter-spacing: 1.9px; color: #c8b58f; }
+.title-copy .subtitle { font-size: 8px; letter-spacing: 2.6px; }
+.title-copy .entry-note,.title-copy .intro { color: #c5b99f; }
+.title-copy .primary { background: linear-gradient(90deg,#a97c3b31,#1b100e8c); }
+.title-copy .secondary { background: #0e090780; border-color: #9d805348; }
+.title-copy .title-controls { flex-wrap: wrap; gap: 10px; }
+
+.modal { background: radial-gradient(ellipse at center,#090a0ab3,#040607ef),url("assets/graveyard/concept-no-castles.webp") center / cover; }
+.modal-content {
+  color: var(--paper-ink); border: 11px solid #281b15; border-radius: 5px 9px 9px 5px;
+  padding: 35px 42px 27px 48px;
+  background: linear-gradient(90deg,#382a164d,transparent 6%,transparent 47.5%,#563c211c 49.5%,#24140944 50%,#fff4cc33 50.7%,transparent 53%,transparent 94%,#68472044),
+    linear-gradient(#f1e0b51c,#b68f4e24),url("assets/interface/parchment.webp") center / 740px;
+  box-shadow: 0 0 0 1px #a88c54, 4px 4px 0 #a68d62,7px 6px 0 #473424,10px 8px 0 #21140e,
+    0 28px 90px #000c,inset 8px 0 15px #35251166,inset -3px 0 8px #4f371b55;
+  scrollbar-color: #7b5a38 #c5a575;
+  animation: book-open .24s ease-out;
+}
+@keyframes book-open { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity:1;transform:none; } }
+.modal-content::before { content: ""; position: absolute; width: 5px; height: 63px; top: 0; left: 22px; background: #722d25; box-shadow: 2px 2px 4px #41230c66; }
+.modal-content::after { content: "✧"; color: #785129; top: 25px; right: 28px; }
+.modal h2 { color: #3d2a1c; text-shadow: 0 1px #fff3d333; }
+.modal .eyebrow { color: var(--rubric); font-weight: 700; }
+.modal p,.modal .screen-intro,.pause-aside > p:first-of-type { color: #443225; }
+.modal .note { color: #63513a !important; }
+.modal kbd { color: #4c3421; background: #9d7d4240; border-color: #73512f77; box-shadow: inset 0 1px #fff6d055; }
+.modal button:focus-visible { outline: 2px solid #722d25; outline-offset: 3px; }
+.pause-options button,.item-row { color: #3e2b1d; background: #b18f5f1a; border-color: #76533255; }
+.pause-options button.selected,.pause-options button:hover,.item-row.selected,.item-row:hover {
+  color: #61271d; border-color: #80522a99; background: #86572d20;
+}
+.pause-options button.selected { border-left-color: #7c3327; }
+.pause-options small,.item-row small,.control-list,.map-location small { color: #66513a; }
+.pause-options button[data-reset] small { color: #773d32; }
+.menu-mark { color: #8f5e3477; }
+.pause-aside { border-color: #79572d40; }
+.inventory-summary,#modal-actions { color: #684525; border-color: #75543355; }
+.item-name { color: #3e2a1d; }
+.equipped { color: #823a24; }
+.relic-symbol { stroke: #6b4323; filter: none; }
+.map-location { color: #5c4831; border-color: #8d6a3c55; }
+.map-location.current { color: #6c281e; border-color: #7a3528; background: #8c51291c; }
+.region-map { background: #4f3e2226; border: 1px solid #73532c33; }
+.region-map text { fill: #493825; }
+#modal-actions button { color: #592f1d; border-color: #79522f88; background: #ab854222; }
+#modal-actions button:hover { background: #81532333; }
+.loot-icon { background: radial-gradient(ellipse,#6c45122b,transparent 70%); }
+
+/* Notes and discovered relics are scrolls rather than pages in the journal. */
+.modal:is([data-screen="read"],[data-screen="loot"],[data-screen="complete"],[data-screen="reset"]) .modal-content {
+  width: min(650px,100%); border: 0; border-top: 13px solid #9a743f; border-bottom: 13px solid #9a743f;
+  border-radius: 7px 13px 9px 6px; padding: 34px 42px;
+  background: linear-gradient(0deg,#69472166,transparent 9%,transparent 91%,#78532888),
+    linear-gradient(90deg,#76542c44,transparent 8%,transparent 92%,#76542c44),url("assets/interface/parchment.webp") center / 700px;
+  box-shadow: 0 25px 85px #000c,inset 0 4px 5px #5b3c1f55,inset 0 -3px 5px #5b3c1f77,0 -2px #d1b475,0 2px #d1b475;
+}
+.modal:is([data-screen="read"],[data-screen="loot"],[data-screen="complete"],[data-screen="reset"]) .modal-content::before { display:none; }
+.modal[data-screen="read"] #modal-body { border-left-color: #895b3266; }
+.modal[data-screen="read"] #modal-body p:first-child::first-letter { float: left; font: 54px/.9 Georgia,serif; color: #7c3327; margin: 8px 8px 0 0; }
+#toast,#tutorial {
+  color: #443023; background: linear-gradient(90deg,#936f3c66,#e3cca133 12%,#e3cca133 88%,#936f3c66),url("assets/interface/parchment.webp") center / 520px;
+  border: 1px solid #9b7848; border-top: 4px solid #b4925b; border-bottom: 4px solid #967341;
+  box-shadow: 0 8px 24px #0008; text-shadow: none; border-radius: 3px;
+}
+#toast { padding: 14px 24px; font: italic 15px/1.6 Georgia,serif; width: max-content; max-width: min(620px,calc(100vw - 40px)); }
+#tutorial strong { color: #6e3023; }
+#tutorial kbd { color: #4a301c; background: #9d78443b; border-color: #74502b66; }
+#interaction { background: linear-gradient(#1c110999,#110b09aa),url("assets/interface/leather.webp") center / 250px; border-color: #b08b50; }
+#action-state { position:absolute; left:50%; bottom:102px; transform:translateX(-50%); color:#e2c79e; font:italic 15px Georgia,serif; text-shadow:0 2px 8px #000; pointer-events:none; }
+.bottom-controls { flex-wrap: wrap; gap: 13px; }
+@media(max-width:600px) {
+  .title-screen { justify-content:flex-start; padding:65px 25px 30px; }
+  .title-copy { padding:28px 22px 26px 27px; }
+  .title-copy h1 { font-size:clamp(43px,12vw,66px); letter-spacing:4px; }
+  .title-copy h1 span { letter-spacing:clamp(10px,3vw,17px); }
+  .title-copy .edition { font-size:6px; letter-spacing:1.2px; line-height:1.7; }
+  .title-copy .subtitle { font-size:7px; letter-spacing:1.8px; }
+  .title-copy::before { margin-bottom:12px; }
+  .title-screen footer { position:static; margin-top:28px; width:100%; flex-shrink:0; }
+  .modal-content { border-width:6px; padding:28px 22px 20px; background-image:linear-gradient(90deg,#382a163d,transparent 10%,transparent 93%,#68472033),url("assets/interface/parchment.webp"); background-size:auto,600px; }
+  .modal-content::before { left:8px; width:3px; }
+  .modal:is([data-screen="read"],[data-screen="loot"],[data-screen="complete"],[data-screen="reset"]) .modal-content { padding:25px 22px; }
+  .modal[data-screen="read"] #modal-body { padding:0 12px; }
+  .control-list { grid-template-columns:1fr 1fr; }
+  #action-state { bottom:120px; width:80%; text-align:center; }
+  .bottom-controls { font-size:8px; gap:9px; }
+  #bottom-hud { align-items:flex-end; gap:10px; }
+}
+@media(max-height:660px) {
+  .title-copy { padding-top:20px; padding-bottom:22px; }
+  .title-copy::before { display:none; }
+  .title-copy h1 { font-size:60px; }
+}
+@media(prefers-reduced-motion:reduce) { .modal-content { animation:none; } }

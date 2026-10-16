@@ -52,6 +52,8 @@ function start(destination = "opening") {
   started = true;
   held.clear();
   pressed.clear();
+  released.clear();
+  game.pendingInput = {}; game.accumulator = 0;
   $("title-screen").hidden = true;
   for (const id of ["hud", "objective", "bottom-hud"]) $(id).hidden = false;
   $("scene").focus();
@@ -130,6 +132,8 @@ function showModal(
   $("modal").dataset.screen = type;
   held.clear();
   pressed.clear();
+  released.clear();
+  game.pendingInput = {}; game.accumulator = 0;
   $("modal-title").textContent = title;
   $("modal-eyebrow").textContent = eyebrow;
   $("modal-body").innerHTML = body;
@@ -147,6 +151,8 @@ function closeModal() {
   $("modal").hidden = true;
   held.clear();
   pressed.clear();
+  released.clear();
+  game.pendingInput = {}; game.accumulator = 0;
   (started ? $("scene") : $("start-button")).focus();
 }
 function inventory() {
@@ -177,7 +183,7 @@ function renderInventory() {
     "Relics of the forgotten",
     "INVENTORY",
     body +
-      `<p class="note">Healing draughts: ${game.state.heals} · Resting flames restore all health.<br>Weapons and armor can be equipped for appearance. Combat comes later.</p>`,
+      `<p class="note">Healing draughts: ${game.state.heals} · Kneel at a resting flame to recover.<br>Equip a sword and press J to swing. Press J again during the cut for a return stroke. The graveyard’s enemies have yet to awaken.</p>`,
     "<span><kbd>↑</kbd><kbd>↓</kbd> Select</span><span><kbd>↵</kbd> Equip</span><button data-close>Return <kbd>I</kbd> / <kbd>Esc</kbd></button>",
   );
 }
@@ -223,7 +229,7 @@ function renderPause() {
       ["settings", "Through the mist", `Graphics · ${renderer.quality === "low" ? "Low" : "Standard"}`],
       ["title", "Leave the path", "Return to the title screen"],
       ["reset", "Begin a new pilgrimage", "Start over · erases this vigil"],
-    ].map(([action, label, detail], i) => `<button class="${selection === i ? "selected" : ""}" data-${action}><span>${label}<small>${detail}</small></span><span class="menu-mark" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span></button>`).join("")}</div><aside class="pause-aside"><div class="eyebrow">THE TRAVELER’S GUIDE</div><p>The flame remembers<br>where you rest.</p><div class="control-list"><span><kbd>A</kbd> <kbd>D</kbd> Move</span><span><kbd>Shift</kbd> Run</span><span><kbd>Space</kbd> Jump twice</span><span><kbd>L</kbd> Dash</span><span><kbd>W</kbd> <kbd>S</kbd> Climb</span><span><kbd>S</kbd> + <kbd>Space</kbd> Drop</span><span><kbd>E</kbd> Interact</span><span><kbd>Q</kbd> Heal</span><span><kbd>I</kbd> Relics</span><span><kbd>M</kbd> Map</span><span><kbd>O</kbd> Sound</span></div><p class="note">Progress saves at interactions and discoveries. Falls return you to your flame.</p><p class="note">Exploration chapter · combat arrives later.</p></aside></div>`,
+    ].map(([action, label, detail], i) => `<button class="${selection === i ? "selected" : ""}" data-${action}><span>${label}<small>${detail}</small></span><span class="menu-mark" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span></button>`).join("")}</div><aside class="pause-aside"><div class="eyebrow">THE TRAVELER’S GUIDE</div><p>The flame remembers<br>where you rest.</p><div class="control-list"><span><kbd>A</kbd> <kbd>D</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Space</kbd> Jump twice</span><span><kbd>K</kbd> / <kbd>L</kbd> Dodge</span><span><kbd>W</kbd> <kbd>S</kbd> Climb</span><span><kbd>S</kbd> + <kbd>Space</kbd> Drop</span><span><kbd>E</kbd> Interact</span><span><kbd>J</kbd> Sword / combo</span><span><kbd>Q</kbd> Heal</span><span><kbd>I</kbd> Relics</span><span><kbd>M</kbd> Map</span><span><kbd>O</kbd> Sound</span></div><p class="note">Progress saves at interactions and discoveries. Falls return you to your flame.</p><p class="note">A grounded dodge evades; in the air it becomes a dash. Draw your sword with J. Press again during a cut for a return stroke.</p></aside></div>`,
     "<span><kbd>↑</kbd><kbd>↓</kbd> Select</span><span><kbd>↵</kbd> Confirm</span><button data-close>Return <kbd>Esc</kbd></button>",
   );
 }
@@ -378,6 +384,9 @@ function events() {
       );
     }
     if (e.type === "jump") tone(e.air ? 190 : 120, 0.12, 0.015);
+    if (e.type === "sword-swing") rustle(.17, .055, 950);
+    if (e.type === "land") rustle(.12, Math.min(.07, e.speed / 15000), 180);
+    if (e.type === "rest-start") rustle(.32, .025, 350);
     if (e.type === "dash") tone(80, 0.1, 0.02);
     if (e.type === "hurt") tone(54, 0.3, 0.05);
     if (e.type === "bell") {
@@ -397,7 +406,28 @@ function events() {
       );
   }
 }
+let noiseBuffer;
+function rustle(duration, volume, frequency) {
+  if (!sound || !audioContext || audioContext.state !== "running") return;
+  if (!noiseBuffer) {
+    noiseBuffer = audioContext.createBuffer(1, audioContext.sampleRate, audioContext.sampleRate);
+    const samples = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  }
+  const source = audioContext.createBufferSource(), filter = audioContext.createBiquadFilter(), gain = audioContext.createGain();
+  source.buffer = noiseBuffer; filter.type = "lowpass"; filter.frequency.value = frequency;
+  gain.gain.setValueAtTime(volume, audioContext.currentTime);
+  gain.gain.exponentialRampToValueAtTime(.0001, audioContext.currentTime + duration);
+  source.connect(filter); filter.connect(gain); gain.connect(audioContext.destination);
+  source.start(0, Math.random() * .3, duration); source.stop(audioContext.currentTime + duration + .01);
+}
+let nextCrackle = 0, lastFootfall = 0;
 function updateUI() {
+  const action = game.player.action;
+  $("action-state").textContent = action?.kind === "rest"
+    ? (action.time < .65 ? "Bowing to the flame…" : action.time < 1.8 ? "Resting · the flame remembers" : "Rising…")
+    : action?.kind === "swing" ? (action.time < .17 ? "Drawing steel" : action.time < .30 ? "Sword stroke" : "Recovering")
+    : action?.kind === "dodge" ? "Dodge" : "";
   const uiSignature = JSON.stringify([
     game.state.health,
     game.state.heals,
@@ -408,6 +438,7 @@ function updateUI() {
     game.state.finished,
     game.state.checkpoint,
     game.near?.id,
+    !!action,
     modal,
     started,
     sound,
@@ -425,7 +456,7 @@ function updateUI() {
   $("objective-text").textContent = a;
   $("objective-detail").textContent = b;
   const o = game.near;
-  $("interaction").hidden = !o || !!modal || !started;
+  $("interaction").hidden = !o || !!modal || !started || !!action;
   if (o)
     $("interaction").querySelector("span").textContent = {
       flame: "Rest at the flame",
@@ -448,6 +479,8 @@ function tutorialFor(p) {
     return "<strong>A small mercy.</strong><br><kbd>A</kbd> <kbd>D</kbd> to move. Approach the flame and press <kbd>E</kbd> to rest.";
   if (p.x < 1500)
     return "<strong>Beyond the ruined arch.</strong><br>Hold <kbd>Shift</kbd> to run. Tap or hold <kbd>Space</kbd> for short or high jumps.";
+  if (p.x > 1600 && p.x < 2750 && game.state.equipped.sword)
+    return "<strong>A blade remembered.</strong><br><kbd>J</kbd> to swing. Press again during the cut to follow through. <kbd>K</kbd> / <kbd>L</kbd> to dodge.";
   if (p.x > 2750 && p.x < 3650)
     return "<strong>The road has fallen.</strong><br><kbd>Space</kbd> again in the air to double jump. <kbd>L</kbd> to dash. A lower path catches early falls.";
   if (p.x > 6300 && p.x < 6850)
@@ -639,7 +672,7 @@ function frame(now) {
     frameTimes.push(now - last);
     if (frameTimes.length > 300) frameTimes.shift();
   }
-  const dt = Math.min(0.033, (now - last) / 1000);
+  const dt = Math.min(.1, (now - last) / 1000);
   last = now;
   game.viewport = { width: renderer.width };
   if (started && !modal) {
@@ -651,12 +684,20 @@ function frame(now) {
       sprint: held.has("ShiftLeft") || held.has("ShiftRight"),
       jump: pressed.has("Space"),
       jumpRelease: released.has("Space"),
-      dash: pressed.has("KeyL"),
+      dash: pressed.has("KeyL") || pressed.has("KeyK"),
+      attack: pressed.has("KeyJ"),
       interact: pressed.has("KeyE"),
       heal: pressed.has("KeyQ"),
     });
     events();
     updateUI();
+    if (sound && game.near?.type === "flame" && game.time > nextCrackle) {
+      nextCrackle = game.time + .12 + Math.random() * .4;
+      rustle(.025 + Math.random() * .05, .015, 1500 + Math.random() * 1600);
+    }
+    const footfall = Math.floor((game.player.motion?.phase || 0) * 2);
+    if (footfall !== lastFootfall && game.player.grounded && !game.player.action) rustle(.055, .018, 240);
+    lastFootfall = footfall;
     if (sound && game.time > nextAmbience) {
       nextAmbience = game.time + 6 + Math.random() * 3;
       if (game.region?.id === "vigil") {
