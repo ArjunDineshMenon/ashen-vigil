@@ -31,7 +31,7 @@ export class Game {
   }
   emit(type, data={}) { this.events.push({type,...data}); }
   solids() {
-    return platforms.concat(gates.filter(g=>!this.state.flags.includes(g.flag)).map(g=>({...g,kind:'gate'})));
+    return platforms.filter(p=>!p.flag||this.state.flags.includes(p.flag)).concat(gates.filter(g=>!this.state.flags.includes(g.flag)).map(g=>({...g,kind:'gate'})));
   }
   update(dt, input={}) {
     dt=Math.min(dt,1/30); this.time+=dt; this.state.elapsed+=dt;
@@ -39,7 +39,7 @@ export class Game {
     p.dashCooldown=Math.max(0,p.dashCooldown-dt);p.invulnerable=Math.max(0,p.invulnerable-dt);p.land=Math.max(0,p.land-dt);p.drop=Math.max(0,p.drop-dt);this.shake=Math.max(0,this.shake-dt*20);
     if(input.jump) p.buffer=.14; else p.buffer=Math.max(0,p.buffer-dt);
     p.coyote=wasGrounded?.12:Math.max(0,p.coyote-dt);
-    const ladder=ladders.find(l=>p.x+p.w>l.x-20&&p.x<l.x+40&&p.y+p.h>=l.top&&p.y<l.bottom);
+    const ladder=ladders.find(l=>(!l.flag||this.state.flags.includes(l.flag))&&p.x+p.w>l.x-20&&p.x<l.x+40&&p.y+p.h>=l.top&&p.y<l.bottom);
     if(ladder&&(input.up||input.down)&&p.dash<=0) {p.climbing=true;p.vx=0;p.vy=0;p.x+=(ladder.x-p.w/2-p.x)*Math.min(1,dt*14);p.y+=(input.down?1:-1)*205*dt;p.jumps=0;}
     else if(!ladder||input.left||input.right) p.climbing=false;
     if(p.buffer>0&&input.down&&wasGrounded) {p.drop=.25;p.y+=5;p.buffer=0;p.grounded=false;}

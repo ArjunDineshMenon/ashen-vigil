@@ -1,10 +1,11 @@
-export const WORLD = { width: 8400, height: 2250, spawn: {x: 300, y: 585}, version: 1 };
+export const WORLD = { width: 12600, height: 2350, spawn: {x: 300, y: 585}, version: 1 };
 export const regions = [
   { id: 'tomb', name: 'The Unmarked Tomb', numeral: '01', x: 0, end: 1500, tone: 'graveyard', description: 'Where the forgotten awaken.' },
   { id: 'watchman', name: 'The Fallen Watchman', numeral: '02', x: 1500, end: 2750, tone: 'graveyard', description: 'A final watch. A blade left behind.' },
   { id: 'procession', name: 'The Broken Procession', numeral: '03', x: 2750, end: 6000, tone: 'graveyard', description: 'An old road, sundered by the roots.' },
   { id: 'grounds', name: 'The Bellkeeper’s Grounds', numeral: '04', x: 6000, end: 8400, tone: 'graveyard', description: 'A locked descent beneath the old bell.' },
-  { id: 'bellkeeper', name: 'The Bellkeeper’s Tomb', numeral: '05', x: 7360, end: 8250, maxY: 420, tone: 'graveyard', description: 'The keeper’s key rests above the world.' }
+  { id: 'bellkeeper', name: 'The Bellkeeper’s Tomb', numeral: '05', x: 7360, end: 8250, maxY: 420, tone: 'graveyard', description: 'The keeper’s key rests above the world.' },
+  { id: 'ossuary', name: 'The Sunken Ossuary', numeral: '06', x: 8400, end: 12600, tone: 'crypt', description: 'The city of bones beneath the stones.' }
 ];
 export const platforms = [
   { id: 'spawn-ground', x: -200, y: 640, w: 1750, h: 1600, kind: 'earth' },
@@ -29,7 +30,22 @@ export const platforms = [
   { id: 'tower-approach-1', x: 7020, y: 510, w: 160, h: 23, kind: 'stone', oneWay: true },
   { id: 'tower-approach-2', x: 7320, y: 385, w: 180, h: 23, kind: 'stone', oneWay: true },
   { id: 'tower-landing', x: 7540, y: 265, w: 180, h: 23, kind: 'stone', oneWay: true },
-  { id: 'bellkeeper-balcony', x: 7790, y: 185, w: 420, h: 30, kind: 'stone', oneWay: true }
+  { id: 'bellkeeper-balcony', x: 7790, y: 185, w: 420, h: 30, kind: 'stone', oneWay: true },
+  ...Array.from({length:8},(_,i)=>({id:`descent-${i}`,x:8400+i*180,y:665+i*65,w:180,h:1685-i*65,kind:'crypt'})),
+  { id: 'ossuary-landing-1', x: 9840, y: 1185, w: 360, h: 1165, kind: 'crypt' },
+  { id: 'ossuary-broken-1', x: 10320, y: 1200, w: 140, h: 25, kind: 'crypt', oneWay: true },
+  { id: 'ossuary-landing-2', x: 10580, y: 1260, w: 560, h: 1090, kind: 'crypt' },
+  { id: 'ossuary-broken-2', x: 11250, y: 1300, w: 130, h: 25, kind: 'crypt', oneWay: true },
+  { id: 'ossuary-landing-3', x: 11500, y: 1380, w: 480, h: 970, kind: 'crypt' },
+  { id: 'ossuary-exit', x: 11980, y: 1420, w: 620, h: 930, kind: 'crypt' },
+  { id: 'ossuary-cache', x: 11080, y: 1090, w: 260, h: 25, kind: 'crypt', oneWay: true },
+  { id: 'bonepit-floor-1', x: 10200, y: 1640, w: 380, h: 710, kind: 'crypt' },
+  { id: 'bonepit-step-1', x: 10340, y: 1470, w: 120, h: 22, kind: 'crypt', oneWay: true },
+  { id: 'bonepit-step-2', x: 10480, y: 1340, w: 100, h: 22, kind: 'crypt', oneWay: true },
+  { id: 'bonepit-floor-2', x: 11140, y: 1700, w: 360, h: 650, kind: 'crypt' },
+  { id: 'bonepit-step-3', x: 11240, y: 1530, w: 120, h: 22, kind: 'crypt', oneWay: true },
+  { id: 'bonepit-step-4', x: 11380, y: 1380, w: 100, h: 22, kind: 'crypt', oneWay: true },
+  { id: 'shortcut-bridge', x: 8410, y: 460, w: 1785, h: 15, kind: 'bridge', oneWay: true, flag: 'shortcut-open' }
 ];
 export const objects = [
   { id: 'coffin', type: 'coffin', x: 210, y: 640 },
@@ -61,7 +77,19 @@ export const objects = [
   { id: 'tower-bell', type: 'bell', x: 7615, y: 265 },
   { id: 'bellkeeper-sarcophagus', type: 'coffin', x: 7860, y: 185 },
   { id: 'key-inscription', type: 'inscription', x: 7950, y: 185, title: 'The bellkeeper’s charge', text: 'This key opens the Sunken Ossuary, beneath the eastern arch.\n\nI rang for the living. I rang for the dead. When the last voice fell silent, something below rang back.\n\nThe ladder at the edge of this balcony returns to the sealed entrance.' },
-  { id: 'dungeon-key', type: 'key', x: 8070, y: 185 }
+  { id: 'dungeon-key', type: 'key', x: 8070, y: 185 },
+  { id: 'descent-lantern-1', type: 'torch', x: 8640, y: 650 },
+  { id: 'descent-lantern-2', type: 'torch', x: 9100, y: 810 },
+  { id: 'descent-lantern-3', type: 'torch', x: 9620, y: 990 },
+  { id: 'ossuary-lever', type: 'lever', x: 10060, y: 1185 },
+  { id: 'lift-sign', type: 'inscription', x: 9910, y: 1185, title: 'The chain road', text: 'One chain to bear us down. One chain to bear us home.\n\nThe lever lowers the climbing chain and opens the return bridge above the stairs. Use W and S beside the chain to travel. The bridge leads back west to the dungeon entrance.' },
+  { id: 'pit-bones-1', type: 'bones', x: 10390, y: 1640, w: 360 },
+  { id: 'pit-bones-2', type: 'bones', x: 11320, y: 1700, w: 340 },
+  { id: 'ossuary-supplies', type: 'chest', x: 11220, y: 1090, item: 'healing-draught', count: 3 },
+  { id: 'ossuary-statue', type: 'statue', x: 10900, y: 1260, h: 180 },
+  { id: 'ossuary-torch-1', type: 'torch', x: 10660, y: 1190 },
+  { id: 'ossuary-torch-2', type: 'torch', x: 11790, y: 1300 },
+  { id: 'ossuary-arch', type: 'arch', x: 12380, y: 1420, w: 220, h: 340 }
 ];
 export const items = {
   'rusted-sword': { name: 'Rusted Sword', type: 'sword', slot: 'sword', description: 'The watchman’s worn blade. Its edge is lost, but its purpose remains. A beginning, however humble.' },
@@ -70,7 +98,7 @@ export const items = {
   'worn-armor': { name: 'Worn Mourner’s Armor', type: 'armor', slot: 'armor', description: 'Iron beneath a mourner’s cloak. Scarred by years of keeping watch over the unquiet dead.' },
   'dungeon-key': { name: 'Dungeon Key', type: 'key', description: 'A heavy iron key bearing the bellkeeper’s seal. Opens the Sunken Ossuary beneath the eastern arch. Descend the balcony ladder, then use E at the locked entrance.' }
 };
-export const ladders = [{ id: 'crypt-ladder', x: 6760, top: 620, bottom: 840 }, { id: 'tower-ladder', x: 8170, top: 165, bottom: 640 }];
+export const ladders = [{ id: 'crypt-ladder', x: 6760, top: 620, bottom: 840 }, { id: 'tower-ladder', x: 8170, top: 165, bottom: 640 }, { id: 'ossuary-chain', x: 10155, top: 440, bottom: 1185, flag: 'shortcut-open' }];
 export const gates = [{ id: 'dungeon-gate', x: 8250, y: -1000, w: 40, h: 1640, flag: 'dungeon-open' }];
 export function regionAt(x, y) { return regions.find(r=>r.maxY!==undefined&&x>=r.x&&x<r.end&&y<=r.maxY) || regions.find(r => r.maxY===undefined&&x >= r.x && x < r.end) || regions[0]; }
 export function objectiveFor(state) {
