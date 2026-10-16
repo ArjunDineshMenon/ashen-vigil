@@ -1,14 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, freshState, restoreState, PHYSICS } from "../src/engine.js";
-import { objects, WORLD } from "../src/world.js";
+import { objects, WORLD, platforms } from "../src/world.js";
+import {surfaceHeight} from '../src/terrain.js';
 const step = (game, n = 60, input = {}) => {
   for (let i = 0; i < n; i++) game.update(1 / 60, input);
 };
 test("spawn settles safely on the clearing floor", () => {
   const g = new Game();
   step(g);
-  assert.equal(g.player.y + g.player.h, 640);
+  assert.equal(g.player.y + g.player.h, surfaceHeight(platforms[0],g.player.x+g.player.w/2));
   assert.equal(g.state.health, 100);
   assert.ok(g.player.grounded);
 });

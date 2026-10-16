@@ -1,19 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/engine.js";
-import { objects } from "../src/world.js";
+import { objects, platforms } from "../src/world.js";
+import {surfaceHeight} from '../src/terrain.js';
 
 // Drive the real movement simulation rather than estimating jump distances.
 function go(g, x, floor, maxFrames = 1500) {
+  const support=platforms.find(p=>p.y===floor&&x>=p.x&&x<=p.x+p.w);
+  const targetFloor=support?surfaceHeight(support,x):floor;
   for (let frame = 0; frame < maxFrames; frame++) {
     const p = g.player,
       dx = x - (p.x + p.w / 2);
-    if (Math.abs(dx) < 24 && Math.abs(p.y + p.h - floor) < 3 && p.grounded)
+    if (Math.abs(dx) < 24 && Math.abs(p.y + p.h - (support?surfaceHeight(support,p.x+p.w/2):floor)) < 3 && p.grounded)
       return;
-    const drop = p.grounded && floor > p.y + p.h + 3 && Math.abs(dx) < 90;
+    const onThin=platforms.some(s=>s.oneWay&&p.x+p.w/2>=s.x&&p.x+p.w/2<=s.x+s.w&&Math.abs(p.y+p.h-surfaceHeight(s,p.x+p.w/2))<3);
+    const drop = p.grounded && targetFloor > p.y + p.h + 3 && Math.abs(dx) < 90 && onThin;
     const jump =
       drop ||
-      (p.grounded && (Math.abs(dx) > 65 || floor < p.y + p.h - 3)) ||
+      (p.grounded && (Math.abs(dx) > 65 || targetFloor < p.y + p.h - 3)) ||
       (!p.grounded && p.jumps === 1 && p.vy > -35);
     const brake = (p.vx * Math.abs(p.vx)) / (2 * 1680);
     g.update(1 / 60, {
