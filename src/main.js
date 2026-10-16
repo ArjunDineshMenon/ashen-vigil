@@ -1,6 +1,6 @@
 import { Game, freshState, restoreState, SAVE_KEY } from "./engine.js";
 import { WORLD, regions, objects, items, objectiveFor } from "./world.js";
-import { Renderer } from "./cinematic.js";
+import { Renderer } from "./depths.js";
 import { enterOpening, checkpointName } from "./entry.js";
 const $ = (id) => document.getElementById(id);
 let saved = null;
