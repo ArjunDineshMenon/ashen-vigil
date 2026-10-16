@@ -9,7 +9,6 @@ export class Renderer extends OpeningRenderer {
   constructor(canvas) {
     super(canvas);
     this.outdoorEnd = 8400;
-    this.cinematicEnd = 13800;
     this.bellRangAt = -100;
   }
   prepare() {
@@ -26,9 +25,9 @@ export class Renderer extends OpeningRenderer {
     feather.addColorStop(.955, "#fff"); feather.addColorStop(1, "#fff0");
     v.fillStyle = feather; v.fillRect(0, 0, 2048, 768);
   }
-  textureWeight(game) { return clamp((this.cinematicEnd - game.camera.x) / 400); }
-  texturedPlatform(p) { return p.x < this.cinematicEnd; }
-  texturedObject(o) { return o.x < this.cinematicEnd; }
+  textureWeight() { return 1; }
+  texturedPlatform() { return true; }
+  texturedObject() { return true; }
   prop(id, x, y, w, h, alpha = 1) {
     const c = this.ctx;
     c.save();
@@ -76,6 +75,11 @@ export class Renderer extends OpeningRenderer {
       this.prop("burial-bay", x, y, 325, 485, .42);
       this.prop("rubble", x - 120, y + 4, 120, 30, .6);
     }
+    for (let x = 14380; x < 17400; x += 600) {
+      if (!this.visible(x - 240, 480)) continue;
+      this.prop("burial-bay", x, 1460, 440, 780, .25);
+      this.prop("sarcophagus", x, 1460, 175, 75, .38);
+    }
     c.restore();
   }
   cryptBackground() {
@@ -108,6 +112,14 @@ export class Renderer extends OpeningRenderer {
     c.restore();
   }
   platform(p) {
+    if (p.kind === "wall" && this.weight) {
+      const c = this.ctx;
+      c.save(); c.fillStyle = this.masonry; c.fillRect(p.x, p.y, p.w, p.h);
+      const shade = c.createLinearGradient(p.x, 0, p.x + p.w, 0);
+      shade.addColorStop(0, "#03070b45"); shade.addColorStop(1, "#03070bdd");
+      c.fillStyle = shade; c.fillRect(p.x, p.y, p.w, p.h); c.restore();
+      return;
+    }
     if (p.kind !== "bridge" || !this.weight) { super.platform(p); return; }
     const c = this.ctx;
     const from = Math.max(0, Math.floor((this.cam.x - p.x - 180) / 160));
@@ -138,7 +150,34 @@ export class Renderer extends OpeningRenderer {
   object(o) {
     if (!this.weight || !this.texturedObject(o) || o.x < 6000) { super.object(o); return; }
     const c = this.ctx;
-    if (o.type === "sanctuary") {
+    if (o.type === "hall") {
+      // The hall's rear architecture belongs to the background passes. Keeping
+      // it here would paint over the sanctuary and entrance arch when culled in.
+      return;
+    } else if (o.type === "great-column") {
+      this.shadow(o.x, o.y, 90, .45);
+      this.prop("pillar", o.x, o.y + 5, 155, o.h + 70, .88);
+      this.prop("rubble", o.x + 55, o.y + 4, 115, 28, .65);
+    } else if (o.type === "hanging-lantern") {
+      const distance = Math.abs(this.game.player.x - o.x);
+      const sway = Math.sin(this.time * 1.35 + o.x) * (.009 + clamp(1 - distance / 450) * .014);
+      c.save(); c.translate(o.x, o.y - 460); c.rotate(sway);
+      for (let y = 0; y < 400; y += 100) this.prop("chain", 0, y + 103, 11, 106);
+      this.prop("lantern", 0, 495, 48, 100);
+      this.light(0, 460, 215, .4 + Math.sin(this.time * 6 + o.x) * .025);
+      this.fire(0, 475, 10, 20);
+      c.restore();
+    } else if (o.type === "seal") {
+      const near = clamp(1 - Math.abs(this.game.player.x - o.x) / 450);
+      c.save();
+      const glow = c.createRadialGradient(o.x, o.y - 330, 15, o.x, o.y - 330, 520);
+      glow.addColorStop(0, "#b8ced326"); glow.addColorStop(1, "#b8ced300");
+      c.fillStyle = glow; c.fillRect(o.x - 520, o.y - 850, 1040, 850);
+      this.shadow(o.x, o.y, 270, .5);
+      this.prop("sealed-door", o.x, o.y + 3, 620, 780);
+      this.light(o.x, o.y - 350, 165, .12 + near * .2);
+      c.restore();
+    } else if (o.type === "sanctuary") {
       this.prop("burial-bay", o.x - 30, o.y, 420, 515, .56);
       for (const x of [o.x - 265, o.x + 265]) this.prop("pillar", x, o.y, 92, 545, .75);
       this.prop("sarcophagus", o.x + 230, o.y, 145, 66, .48);
