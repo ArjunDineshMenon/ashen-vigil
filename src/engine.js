@@ -41,7 +41,7 @@ export class Game {
     p.coyote=wasGrounded?.12:Math.max(0,p.coyote-dt);
     const ladder=ladders.find(l=>p.x+p.w>l.x-20&&p.x<l.x+40&&p.y+p.h>=l.top&&p.y<l.bottom);
     if(ladder&&(input.up||input.down)&&p.dash<=0) {p.climbing=true;p.vx=0;p.vy=0;p.x+=(ladder.x-p.w/2-p.x)*Math.min(1,dt*14);p.y+=(input.down?1:-1)*205*dt;p.jumps=0;}
-    else if(!ladder) p.climbing=false;
+    else if(!ladder||input.left||input.right) p.climbing=false;
     if(p.buffer>0&&input.down&&wasGrounded) {p.drop=.25;p.y+=5;p.buffer=0;p.grounded=false;}
     else if(p.buffer>0&&(p.coyote>0||p.climbing||p.jumps<2)&&p.dash<=0) {
       const first=p.coyote>0||p.climbing;
