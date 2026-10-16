@@ -1,6 +1,6 @@
 """Package generated artwork without changing its painted content.
 
-Usage: python scripts/pack-art.py ATLAS.png SKY.png CONCEPT.png
+Usage: python scripts/pack-art.py ATLAS.png SKY.png CONCEPT.png [FLAMES.png]
 Pillow is an authoring dependency only; the browser needs no Python packages.
 """
 from pathlib import Path
@@ -8,7 +8,7 @@ from PIL import Image
 import json
 import sys
 
-atlas_path, sky_path, concept_path = map(Path, sys.argv[1:])
+atlas_path, sky_path, concept_path = map(Path, sys.argv[1:4])
 out = Path('assets/graveyard')
 out.mkdir(parents=True, exist_ok=True)
 atlas = Image.open(atlas_path).convert('RGBA')
@@ -16,6 +16,8 @@ assert max(atlas.size) <= 2048
 atlas.save(out / 'atlas.webp', quality=88, method=6)
 Image.open(sky_path).convert('RGB').save(out / 'sky.webp', quality=86, method=6)
 Image.open(concept_path).convert('RGB').save(out / 'concept-no-castles.webp', quality=90, method=6)
+if len(sys.argv)>4:
+    Image.open(sys.argv[4]).convert('RGBA').save(out / 'flames.webp',quality=87,method=6)
 names = ['tree','tree-narrow','rock','earth','grave','cross','statue','arch',
          'coffin','chest','grass','roots','torso','head','arm','leg']
 rects = {}

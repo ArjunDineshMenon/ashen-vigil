@@ -6,7 +6,12 @@ const rects = JSON.parse(
   fs.readFileSync(new URL("../assets/graveyard/sprites.json", import.meta.url)),
 );
 test("runtime artwork stays inside the 15 MB opening download budget", () => {
-  const bytes = ["atlas.webp", "sky.webp", "sprites.json"].reduce(
+  const bytes = [
+    "atlas.webp",
+    "sky.webp",
+    "flames.webp",
+    "sprites.json",
+  ].reduce(
     (n, name) =>
       n +
       fs.statSync(new URL(`../assets/graveyard/${name}`, import.meta.url)).size,

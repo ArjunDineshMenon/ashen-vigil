@@ -42,8 +42,8 @@ export class Renderer extends LegacyRenderer {
   }
   prepare() {
     this.cache.clear();
-    this.rock = this.ctx.createPattern(this.assets.cutout("rock"), "repeat");
-    this.earth = this.ctx.createPattern(this.assets.cutout("earth"), "repeat");
+    this.rock = this.texturePattern("rock");
+    this.earth = this.texturePattern("earth");
     this.forests = [0, 1, 2].map((layer) => {
       const c = canvas(2048, 650),
         ctx = c.getContext("2d");
@@ -90,6 +90,20 @@ export class Renderer extends LegacyRenderer {
     light.fillStyle = g;
     light.fillRect(0, 0, 256, 256);
     this.readyBuilt = true;
+  }
+  texturePattern(id) {
+    const part = this.assets.cutout(id),
+      tile = canvas(part.width * 2, part.height * 2),
+      c = tile.getContext("2d");
+    for (let row = 0; row < 2; row++)
+      for (let col = 0; col < 2; col++) {
+        c.save();
+        c.translate(col ? part.width * 2 : 0, row ? part.height * 2 : 0);
+        c.scale(col ? -1 : 1, row ? -1 : 1);
+        c.drawImage(part, 0, 0);
+        c.restore();
+      }
+    return this.ctx.createPattern(tile, "repeat");
   }
   draw(game, options) {
     const begin = performance.now();
@@ -323,6 +337,50 @@ export class Renderer extends LegacyRenderer {
       super.object(o);
       c.restore();
     }
+    if (o.type === "flame") {
+      c.save();
+      c.translate(o.x, o.y);
+      c.globalAlpha = this.weight;
+      c.globalCompositeOperation = "screen";
+      c.drawImage(this.flameLight, -160, -175, 320, 260);
+      c.globalCompositeOperation = "source-over";
+      c.fillStyle = this.rock;
+      for (let i = 0; i < 6; i++) {
+        c.beginPath();
+        c.ellipse((i - 2.5) * 10, -3, 10, 5, Math.sin(i) * 0.5, 0, Math.PI * 2);
+        c.fill();
+      }
+      const fire = this.assets.images.flames,
+        frame = Math.floor(this.time * 10) % 4,
+        w = fire.naturalWidth / 2,
+        h = fire.naturalHeight / 2;
+      c.drawImage(
+        fire,
+        (frame % 2) * w,
+        Math.floor(frame / 2) * h,
+        w,
+        h,
+        -48,
+        -90,
+        96,
+        92,
+      );
+      for (let i = 0; i < 8; i++) {
+        const f = (this.time * 0.3 + rand(i)) % 1;
+        c.globalAlpha = (1 - f) * this.weight;
+        c.fillStyle = "#f6c186";
+        c.fillRect(Math.sin(i * 21 + this.time) * 22 * f, -25 - f * 105, 1, 2);
+      }
+      if (this.game.state.checkpoint === o.id) {
+        c.globalAlpha = this.weight;
+        c.fillStyle = "#d5b577";
+        c.font = "8px Inter,Arial";
+        c.textAlign = "center";
+        c.fillText("SANCTUARY", 0, -112);
+      }
+      c.restore();
+      return;
+    }
     if (o.type === "corpse") {
       c.save();
       c.translate(o.x, o.y - 7);
@@ -433,6 +491,12 @@ export class Renderer extends LegacyRenderer {
     const c = this.ctx,
       a = this.assets,
       feet = p.y + p.h;
+    if (this.weight < 1) {
+      c.save();
+      c.globalAlpha = 1 - this.weight;
+      super.player(p);
+      c.restore();
+    }
     this.shadow(p.x + p.w / 2, feet, 21, p.grounded ? 0.55 : 0.18);
     c.save();
     c.translate(p.x + p.w / 2, feet);
@@ -441,16 +505,16 @@ export class Renderer extends LegacyRenderer {
     c.shadowColor = "#b3c7d4";
     c.shadowBlur = 1.2;
     if (p.invulnerable > 0 && Math.floor(this.time * 20) % 2)
-      c.globalAlpha = 0.4;
+      c.globalAlpha *= 0.4;
     const moving = Math.abs(p.vx) > 20 && p.grounded,
       stride = moving
         ? Math.sin(this.time * (Math.abs(p.vx) > 350 ? 17 : 13)) * 0.5
         : 0;
     if (p.dash > 0) {
-      c.globalAlpha = 0.17;
+      c.globalAlpha = 0.17 * this.weight;
       for (let i = 1; i < 4; i++)
         a.sprite(c, "torso", -18 - i * 14, -46, 32, 35);
-      c.globalAlpha = 1;
+      c.globalAlpha = this.weight;
     }
     const leg = (x, angle) => {
       c.save();

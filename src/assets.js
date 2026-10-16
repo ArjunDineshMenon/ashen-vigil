@@ -24,22 +24,24 @@ export class ArtAssets {
       }
     };
     const results = await Promise.allSettled(
-      ["atlas.webp", "sky.webp", "sprites.json"].map(async (name) => {
-        const value = await get(name);
-        if (name.endsWith(".json")) this.rects = value;
-        else {
-          const url = URL.createObjectURL(value),
-            image = new Image();
-          try {
-            image.src = url;
-            await image.decode();
-            this.images[name.split(".")[0]] = image;
-          } finally {
-            URL.revokeObjectURL(url);
+      ["atlas.webp", "sky.webp", "flames.webp", "sprites.json"].map(
+        async (name) => {
+          const value = await get(name);
+          if (name.endsWith(".json")) this.rects = value;
+          else {
+            const url = URL.createObjectURL(value),
+              image = new Image();
+            try {
+              image.src = url;
+              await image.decode();
+              this.images[name.split(".")[0]] = image;
+            } finally {
+              URL.revokeObjectURL(url);
+            }
           }
-        }
-        onProgress(++completed / 3);
-      }),
+          onProgress(++completed / 4);
+        },
+      ),
     );
     const failure = results.find((r) => r.status === "rejected");
     if (failure) throw failure.reason;
