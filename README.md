@@ -31,7 +31,7 @@ Open http://127.0.0.1:4173. The game is also a static site: serve the repository
 | Pause                       | Esc                          |
 | Toggle sound                | O                            |
 
-Progress is stored in this browser's local storage. Collecting loot, changing equipment, resting and discovering a location saves progress. Reloading starts at the last resting flame. The pause menu offers a return to checkpoint and a confirmed new game. Sound is off until enabled.
+Progress is stored in this browser's local storage. Collecting loot, changing equipment, resting and discovering a location saves progress. On the title screen, **Enter the graveyard** revisits the cinematic opening while keeping your relics and saved flame. **Continue your vigil** (C) resumes at the named checkpoint. The pause menu also offers both destinations, graphics, the title screen and a confirmed new game. Sound is off until enabled.
 
 ## Build milestones
 
@@ -52,10 +52,14 @@ All eight areas are implemented. See [the region layout](docs/REGION.md) for the
 
 The opening now includes textured rocky terrain with real slopes, layered woodland, drifting fog, animated fire, and a textured traveler. Press **G** to choose Standard or Low graphics; the choice saves locally. Artwork loading shows progress and supports keyboard retry if a download fails. Both modes keep the same terrain detail and gameplay.
 
-See the [verification report and matching screenshots](docs/CINEMATIC-UPGRADE.md) and [artwork notes](docs/ARTWORK.md). Runtime images total about 1 MB. Sustained 60 fps on integrated graphics still needs a foreground laptop playtest; the automated preview throttles animation callbacks.
+The title, pause menu, inventory, map, graphics, inscriptions and loot screens now share the castle-free graveyard art, dark stone treatment and ember accents. Menus support arrows, Enter, Tab / Shift+Tab and Escape, with responsive layouts and reduced-motion support. The title artwork is menu decoration; gameplay still uses separate terrain and scenery assets.
+
+See the [verification report and matching screenshots](docs/CINEMATIC-UPGRADE.md) and [artwork notes](docs/ARTWORK.md). Runtime artwork, including the menu backdrop, totals about 1.4 MiB. Sustained 60 fps on integrated graphics still needs a foreground laptop playtest; the automated preview throttles animation callbacks.
+
+![Cinematic title screen](docs/previews/interface-title.jpg)
 
 ![Upgraded graveyard opening](docs/previews/cinematic-watchman.jpg)
 
 ## Development
 
-`npm run check` checks every browser JavaScript file. `npm test` runs simulation and asset-loading tests using Node's built-in test runner. World geometry and interactions are in `src/world.js`; shared terrain sampling is in `src/terrain.js`; deterministic movement and game state are in `src/engine.js`. The textured opening renderer is in `src/cinematic.js`, layered over the existing `src/renderer.js`; UI is in `src/main.js`. Python/Pillow is only needed to repackage generated source artwork, not to run the game.
+`npm run check` checks every browser JavaScript file. `npm test` runs simulation and asset-loading tests using Node's built-in test runner. World geometry and interactions are in `src/world.js`; shared terrain sampling is in `src/terrain.js`; deterministic movement and game state are in `src/engine.js`. The textured opening renderer is in `src/cinematic.js`, layered over the existing `src/renderer.js`; UI is in `src/main.js`, with the cinematic theme in `interface.css`. Python/Pillow is only needed to repackage generated source artwork, not to run the game.

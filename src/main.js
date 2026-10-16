@@ -124,6 +124,8 @@ function showModal(
   body,
   actions = "<button data-close>Return <kbd>Esc</kbd></button>",
 ) {
+  const panel = $("modal").querySelector(".modal-content");
+  const previousScroll = modal === type ? panel.scrollTop : 0;
   modal = type;
   $("modal").dataset.screen = type;
   held.clear();
@@ -137,7 +139,8 @@ function showModal(
     $("modal").querySelector("button.selected") ||
     $("modal").querySelector("button");
   first?.focus({ preventScroll: true });
-  $("modal").querySelector(".modal-content").scrollTop = 0;
+  panel.scrollTop = previousScroll;
+  $("modal").querySelector("button.selected")?.scrollIntoView({ block: "nearest" });
 }
 function closeModal() {
   modal = null;

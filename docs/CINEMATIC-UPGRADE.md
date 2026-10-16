@@ -35,3 +35,26 @@ The development export `performanceSnapshot()` from `src/main.js` reports actual
 ![Broken Procession](previews/cinematic-procession.jpg)
 
 Artwork generation briefs, packaging details and the revised castle-free reference are documented in [ARTWORK.md](ARTWORK.md).
+
+## Saved-game entry and interface follow-up
+
+A completed save at `vigil-flame` starts beyond the upgraded three areas. Previously, the title also rendered this saved location, making the new artwork appear absent even though it had loaded. The title now has its own castle-free cinematic artwork and drifting mist. Its main entry leads to the Unmarked Tomb with collected items, opened chests, world flags and the original checkpoint intact. A separate Continue action names the saved checkpoint and resumes there. The pause menu provides the same opening revisit without starting a new game.
+
+All overlay screens share the graveyard's materials and typography: title, pause, graphics, inventory, map, loot, inscriptions, reset confirmation and completion. The HUD uses a flame sigil and subdued metal borders. Keyboard focus is contained within the active menu; Tab and Shift+Tab work alongside arrow navigation. Selected options scroll into view. The title mist respects reduced-motion preferences.
+
+Follow-up verification on 2026-10-16:
+
+- All **25 tests** pass, including new checks that revisiting the opening retains the complete state and the original flame remains usable afterward. Browser JavaScript syntax checks pass.
+- With the existing Last Vigil save, C resumes at x 13250 with the original scenery; Enter and the pause-menu revisit put the player at x 300 with the textured renderer fully active. The original checkpoint remains `vigil-flame`.
+- Verified first-time entry, title graphics selection, pause return to title, inventory Tab navigation, region map, new-game cancellation, and blocked atlas loading followed by successful keyboard retry.
+- Inspected a CSS viewport of 1366 × 768 and a narrow 480 × 800 viewport. Neither the narrow title nor graphics panel overflows horizontally. Menu entries remain reachable by keyboard.
+- The user's original local save was restored after browser checks. No migration or reset is required.
+- Runtime artwork including the reused menu reference totals 1,471,459 bytes, covered by the asset-budget test. The performance limitations documented above still apply.
+
+![Title screen](previews/interface-title.jpg)
+
+![Pause menu](previews/interface-pause.jpg)
+
+![Relic inventory](previews/interface-inventory.jpg)
+
+![Playable opening reached from the title](previews/interface-opening.jpg)
