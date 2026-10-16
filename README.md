@@ -44,10 +44,18 @@ Progress is stored in this browser's local storage. Collecting loot, changing eq
 7. The Last Vigil — quiet sanctuary and checkpoint before the arena.
 8. The Gatekeeper's Hall — enormous explorable chamber and sealed door.
 
-Each milestone is committed separately. All scenery and character art are original procedural Canvas drawings.
+Each milestone is committed separately. The opening three areas use original generated artwork composed with Canvas 2D; later areas retain their procedural scenery.
 
 All eight areas are implemented. See [the region layout](docs/REGION.md) for the route, optional paths and map-stage boundaries. The repository is private by default; the game itself is static and can later be hosted without a dedicated game server.
 
+## Cinematic opening
+
+The opening now includes textured rocky terrain with real slopes, layered woodland, drifting fog, animated fire, and a textured traveler. Press **G** to choose Standard or Low graphics; the choice saves locally. Artwork loading shows progress and supports keyboard retry if a download fails. Both modes keep the same terrain detail and gameplay.
+
+See the [verification report and matching screenshots](docs/CINEMATIC-UPGRADE.md) and [artwork notes](docs/ARTWORK.md). Runtime images total about 1 MB. Sustained 60 fps on integrated graphics still needs a foreground laptop playtest; the automated preview throttles animation callbacks.
+
+![Upgraded graveyard opening](docs/previews/cinematic-watchman.jpg)
+
 ## Development
 
-`npm run check` checks JavaScript syntax. `npm test` runs headless simulation tests using Node's built-in test runner. World geometry and interactions are in `src/world.js`; deterministic movement and game state are in `src/engine.js`; drawing is in `src/renderer.js`; UI is in `src/main.js`.
+`npm run check` checks every browser JavaScript file. `npm test` runs simulation and asset-loading tests using Node's built-in test runner. World geometry and interactions are in `src/world.js`; shared terrain sampling is in `src/terrain.js`; deterministic movement and game state are in `src/engine.js`. The textured opening renderer is in `src/cinematic.js`, layered over the existing `src/renderer.js`; UI is in `src/main.js`. Python/Pillow is only needed to repackage generated source artwork, not to run the game.
