@@ -9,13 +9,22 @@ export class Renderer extends OpeningRenderer {
   constructor(canvas) {
     super(canvas);
     this.outdoorEnd = 8400;
-    this.cinematicEnd = 8400;
+    this.cinematicEnd = 12600;
     this.bellRangAt = -100;
   }
   prepare() {
     super.prepare();
     this.masonry = this.texturePattern("masonry");
     this.slabs = this.texturePattern("slabs");
+    this.vaultLayer = document.createElement("canvas");
+    this.vaultLayer.width = 2048; this.vaultLayer.height = 768;
+    const v = this.vaultLayer.getContext("2d");
+    v.drawImage(this.assets.images.vaults, 0, 0, 2048, 768);
+    v.globalCompositeOperation = "destination-in";
+    const feather = v.createLinearGradient(0, 0, 2048, 0);
+    feather.addColorStop(0, "#fff0"); feather.addColorStop(.045, "#fff");
+    feather.addColorStop(.955, "#fff"); feather.addColorStop(1, "#fff0");
+    v.fillStyle = feather; v.fillRect(0, 0, 2048, 768);
   }
   textureWeight(game) { return clamp((this.cinematicEnd - game.camera.x) / 400); }
   texturedPlatform(p) { return p.x < this.cinematicEnd; }
@@ -62,6 +71,51 @@ export class Renderer extends OpeningRenderer {
       if (!this.visible(x, 100)) continue;
       this.prop("pillar", x, 645, 85, 645 - top, .6);
     }
+    for (const [x, y] of [[9060, 925], [9760, 1185], [10800, 1260], [11700, 1380], [12300, 1420]]) {
+      if (!this.visible(x - 180, 360)) continue;
+      this.prop("burial-bay", x, y, 325, 485, .42);
+      this.prop("rubble", x - 120, y + 4, 120, 30, .6);
+    }
+    c.restore();
+  }
+  cryptBackground() {
+    if (!this.weight) { super.cryptBackground(); return; }
+    const c = this.ctx;
+    const fade = clamp((this.cam.y - 310) / 300);
+    c.save(); c.globalAlpha = fade;
+    c.fillStyle = "#070c12"; c.fillRect(0, 0, this.width, this.height);
+    // Far vaults move slowly; the carved bays above are anchored to the world.
+    const stride = 2450, width = 2600, offset = -((this.cam.x * .28) % stride);
+    const y = 35 - this.cam.y * .28 + (this.height - 720) * .25;
+    c.drawImage(this.vaultLayer, offset, y, width, 975);
+    c.drawImage(this.vaultLayer, offset - stride, y, width, 975);
+    c.drawImage(this.vaultLayer, offset + stride, y, width, 975);
+    c.fillStyle = "#0b17221c"; c.fillRect(0, 0, this.width, this.height);
+    c.restore();
+  }
+  decorateTerrain(c, p, start, w) {
+    if (p.x < 8400) { super.decorateTerrain(c, p, start, w); return; }
+    c.save();
+    c.fillStyle = this.slabs;
+    c.fillRect(p.x + start, p.y + 1, w + 2, p.oneWay ? 13 : 22);
+    for (let x = 22; x < w - 20; x += 90) {
+      const wx = p.x + start + x;
+      const size = 24 + noise(wx) * 26;
+      c.globalAlpha = .65;
+      this.assets.sprite(c, "rubble", wx - size / 2,
+        surfaceHeight(p, wx) - 4, size, 10 + noise(wx + 3) * 5);
+    }
+    c.restore();
+  }
+  platform(p) {
+    if (p.kind !== "bridge" || !this.weight) { super.platform(p); return; }
+    const c = this.ctx;
+    const from = Math.max(0, Math.floor((this.cam.x - p.x - 180) / 160));
+    const to = Math.min(Math.ceil(p.w / 160), Math.ceil((this.cam.x + this.width - p.x + 180) / 160));
+    c.save(); c.beginPath(); c.rect(p.x, p.y - 6, p.w, 50); c.clip();
+    for (let i = from; i < to; i++) this.prop("bridge", p.x + i * 160 + 80, p.y + 38, 172, 44);
+    c.strokeStyle = "#afada099"; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + p.w, p.y); c.stroke();
     c.restore();
   }
   drawLadders() {
@@ -84,7 +138,18 @@ export class Renderer extends OpeningRenderer {
   object(o) {
     if (!this.weight || !this.texturedObject(o) || o.x < 6000) { super.object(o); return; }
     const c = this.ctx;
-    if (o.type === "tower") {
+    if (o.type === "bones") {
+      this.prop("bones", o.x, o.y + 4, o.w, 80);
+    } else if (o.type === "lever") {
+      const open = this.game.state.flags.includes("shortcut-open");
+      this.prop("pedestal", o.x, o.y, 42, 30);
+      c.save(); c.translate(o.x, o.y - 22); c.rotate(open ? .6 : -.6);
+      c.strokeStyle = "#9b8d75"; c.lineWidth = 5;
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -38); c.stroke();
+      c.fillStyle = "#c5a76c"; c.beginPath(); c.arc(0, -39, 5, 0, Math.PI * 2); c.fill();
+      c.restore();
+      if (!open) this.light(o.x - 15, o.y - 55, 70, .3);
+    } else if (o.type === "tower") {
       this.shadow(o.x, o.y, 180, .5);
       this.prop("tower", o.x, o.y + 6, 390, 690);
       this.prop("rubble", o.x - 155, o.y + 3, 150, 45, .85);
@@ -129,8 +194,17 @@ export class Renderer extends OpeningRenderer {
       // The arch stays anchored; only its iron gate lifts when unlocked.
       this.prop("arch", o.x, o.y + 4, 245, 300);
       c.save();
-      c.beginPath(); c.rect(o.x - 70, o.y - 230, 140, 232); c.clip();
+      c.beginPath(); c.moveTo(o.x - 65, o.y);
+      c.lineTo(o.x - 65, o.y - 150);
+      c.quadraticCurveTo(o.x - 65, o.y - 195, o.x, o.y - 230);
+      c.quadraticCurveTo(o.x + 65, o.y - 195, o.x + 65, o.y - 150);
+      c.lineTo(o.x + 65, o.y); c.closePath(); c.clip();
       c.fillStyle = "#020509"; c.fillRect(o.x - 70, o.y - 230, 140, 232);
+      if (open) {
+        c.globalAlpha = .25;
+        c.drawImage(this.assets.images.vaults, o.x - 90, o.y - 230, 260, 235);
+        c.globalAlpha = 1;
+      }
       this.prop("iron-gate", o.x, o.y - (open ? 210 : 0), 145, 235);
       c.restore();
       this.light(o.x, o.y - 120, 130, open ? .13 : .25);
@@ -138,5 +212,22 @@ export class Renderer extends OpeningRenderer {
         c.fillStyle = "#d3b170"; c.fillRect(o.x - 4, o.y - 119, 8, 12);
       }
     } else super.object(o);
+  }
+  atmosphere() {
+    super.atmosphere();
+    if (!this.weight || this.cam.x < 8100) return;
+    const c = this.ctx;
+    c.save();
+    // Local light shafts stay tied to their fixtures rather than the screen.
+    c.translate(-this.cam.x, -this.viewY);
+    for (const [x, y] of [[9100, 810], [10660, 1190], [11790, 1300]]) {
+      if (!this.visible(x - 100, 200)) continue;
+      c.globalCompositeOperation = "screen";
+      const shaft = c.createLinearGradient(x, y - 200, x + 160, y + 200);
+      shaft.addColorStop(0, "#c4b18c00"); shaft.addColorStop(.4, "#c4b18c0b"); shaft.addColorStop(1, "#c4b18c00");
+      c.fillStyle = shaft; c.beginPath(); c.moveTo(x - 20, y - 190);
+      c.lineTo(x + 10, y - 190); c.lineTo(x + 220, y + 230); c.lineTo(x + 60, y + 230); c.fill();
+    }
+    c.restore();
   }
 }
