@@ -1,3 +1,5 @@
+import { drawTraveler } from "./traveler.js";
+import { drawRestingFire } from "./fire.js";
 import { Renderer as LegacyRenderer } from "./renderer.js";
 import { ArtAssets } from "./assets.js";
 import { platforms, objects } from "./world.js";
@@ -364,50 +366,7 @@ export class Renderer extends LegacyRenderer {
       super.object(o);
       c.restore();
     }
-    if (o.type === "flame") {
-      c.save();
-      c.translate(o.x, o.y);
-      c.globalAlpha = this.weight;
-      c.globalCompositeOperation = "screen";
-      c.drawImage(this.flameLight, -160, -175, 320, 260);
-      c.globalCompositeOperation = "source-over";
-      c.fillStyle = this.rock;
-      for (let i = 0; i < 6; i++) {
-        c.beginPath();
-        c.ellipse((i - 2.5) * 10, -3, 10, 5, Math.sin(i) * 0.5, 0, Math.PI * 2);
-        c.fill();
-      }
-      const fire = this.assets.images.flames,
-        frame = Math.floor(this.time * 10) % 4,
-        w = fire.naturalWidth / 2,
-        h = fire.naturalHeight / 2;
-      c.drawImage(
-        fire,
-        (frame % 2) * w,
-        Math.floor(frame / 2) * h,
-        w,
-        h,
-        -48,
-        -90,
-        96,
-        92,
-      );
-      for (let i = 0; i < 8; i++) {
-        const f = (this.time * 0.3 + rand(i)) % 1;
-        c.globalAlpha = (1 - f) * this.weight;
-        c.fillStyle = "#f6c186";
-        c.fillRect(Math.sin(i * 21 + this.time) * 22 * f, -25 - f * 105, 1, 2);
-      }
-      if (this.game.state.checkpoint === o.id) {
-        c.globalAlpha = this.weight;
-        c.fillStyle = "#d5b577";
-        c.font = "8px Inter,Arial";
-        c.textAlign = "center";
-        c.fillText("SANCTUARY", 0, -112);
-      }
-      c.restore();
-      return;
-    }
+    if (o.type === "flame") { drawRestingFire(this, o); return; }
     if (o.type === "corpse") {
       c.save();
       c.translate(o.x, o.y - 7);
@@ -511,79 +470,8 @@ export class Renderer extends LegacyRenderer {
     c.restore();
   }
   player(p) {
-    if (!this.weight) {
-      super.player(p);
-      return;
-    }
-    const c = this.ctx,
-      a = this.assets,
-      feet = p.y + p.h;
-    if (this.weight < 1) {
-      c.save();
-      c.globalAlpha = 1 - this.weight;
-      super.player(p);
-      c.restore();
-    }
-    this.shadow(p.x + p.w / 2, feet, 21, p.grounded ? 0.55 : 0.18);
-    c.save();
-    c.translate(p.x + p.w / 2, feet);
-    c.scale(p.facing, 1);
-    c.globalAlpha = this.weight;
-    c.shadowColor = "#b3c7d4";
-    c.shadowBlur = 1.2;
-    if (p.invulnerable > 0 && Math.floor(this.time * 20) % 2)
-      c.globalAlpha *= 0.4;
-    const moving = Math.abs(p.vx) > 20 && p.grounded,
-      stride = moving
-        ? Math.sin(this.time * (Math.abs(p.vx) > 350 ? 17 : 13)) * 0.5
-        : 0;
-    if (p.dash > 0) {
-      c.globalAlpha = 0.17 * this.weight;
-      for (let i = 1; i < 4; i++)
-        a.sprite(c, "torso", -18 - i * 14, -46, 32, 35);
-      c.globalAlpha = this.weight;
-    }
-    const leg = (x, angle) => {
-      c.save();
-      c.translate(x, -22);
-      c.rotate(angle);
-      a.sprite(c, "leg", -4, 0, 12, 24);
-      c.restore();
-    };
-    leg(-5, -stride + (p.grounded ? 0 : 0.3));
-    leg(5, stride - (p.grounded ? 0 : 0.6));
-    c.save();
-    c.translate(-2, -43);
-    c.rotate(p.dash > 0 ? 0.25 : Math.sin(this.time * 2) * 0.015);
-    a.sprite(c, "torso", -18, -1, 34, 31);
-    c.restore();
-    a.sprite(c, "head", -11, -62, 23, 23);
-    c.save();
-    c.translate(8, -41);
-    c.rotate(-stride * 0.35 + (p.climbing ? -1.6 : 0));
-    a.sprite(c, "arm", -3, 0, 9, 25);
-    c.restore();
-    if (this.game.state.equipped.armor) {
-      c.fillStyle = "#b4b8a044";
-      c.fillRect(6, -42, 8, 5);
-    }
-    if (this.game.state.equipped.sword) {
-      c.strokeStyle =
-        this.game.state.equipped.sword === "pilgrim-sword"
-          ? "#d2d7be"
-          : "#9e9b89";
-      c.lineWidth = 2;
-      c.beginPath();
-      c.moveTo(10, -17);
-      c.lineTo(26, -2);
-      c.stroke();
-      c.strokeStyle = "#9f8958";
-      c.beginPath();
-      c.moveTo(8, -12);
-      c.lineTo(16, -20);
-      c.stroke();
-    }
-    c.restore();
+    if (!this.weight) return super.player(p);
+    drawTraveler(this, p);
   }
   atmosphere() {
     if (!this.weight) {

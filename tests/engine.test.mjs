@@ -59,8 +59,11 @@ test("jump height responds to release, double jump works, third jump is blocked"
 });
 test("resting restores health and establishes the respawn position", () => {
   const g = new Game();
+  step(g);
   g.state.health = 17;
   g.interact(objects.find((o) => o.id === "spawn-flame"));
+  assert.equal(g.state.health, 17);
+  step(g, 45);
   assert.equal(g.state.health, 100);
   g.player.x = 1000;
   g.player.y = WORLD.height + 10;
@@ -147,7 +150,12 @@ test("healing supplies are collected once and are consumed only when injured", (
 });
 test("Last Vigil supersedes earlier checkpoints and survives reload", () => {
   const g = new Game();
+  step(g);
   g.interact(objects.find((o) => o.id === "spawn-flame"));
+  step(g, 160);
+  g.player.x = 13250;
+  g.player.y = 1460 - g.player.h;
+  step(g);
   g.interact(objects.find((o) => o.id === "vigil-flame"));
   const loaded = new Game(restoreState(g.state));
   assert.equal(loaded.player.x, 13250);

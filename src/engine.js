@@ -14,11 +14,15 @@ import {
   followsSurface,
   MAX_WALKABLE_SLOPE,
 } from "./terrain.js";
+import { advanceAction, beginAction, dodgeProtected } from "./actions.js";
+import { updateMotion } from "./motion.js";
 export const PHYSICS = {
   gravity: 1850,
   speed: 320,
   sprint: 445,
-  acceleration: 2400,
+  acceleration: 1900,
+  braking: 2400,
+  airControl: 1350,
   jump: 655,
   airJump: 610,
   dash: 730,
@@ -100,6 +104,8 @@ export class Game {
     this.particlePool = [];
     this.particleLimit = 120;
     this.shake = 0;
+    this.accumulator = 0;
+    this.pendingInput = {};
   }
   makePlayer() {
     const cp = objects.find((o) => o.id === this.state.checkpoint);
@@ -128,6 +134,11 @@ export class Game {
       climbing: false,
       land: 0,
       invulnerable: 0,
+      action: null,
+      actionCooldown: 0,
+      airDashed: false,
+      landingSpeed: 0,
+      motion: null,
     };
   }
   emit(type, data = {}) {
@@ -143,12 +154,33 @@ export class Game {
       );
   }
   update(dt, input = {}) {
-    dt = Math.min(dt, 1 / 30);
+    if (!Number.isFinite(dt) || dt <= 0) return;
+    // Keep button edges until a simulation tick consumes them (including >120Hz displays).
+    for (const key of ["jump", "jumpRelease", "dash", "attack", "interact", "heal"])
+      if (input[key]) this.pendingInput[key] = true;
+    this.accumulator += Math.min(dt, .1);
+    const tick = 1 / 120;
+    while (this.accumulator + 1e-10 >= tick) {
+      this.step(tick, { ...input, ...this.pendingInput });
+      this.pendingInput = {};
+      input = { ...input, jump: false, jumpRelease: false, dash: false,
+        attack: false, interact: false, heal: false };
+      this.accumulator -= tick;
+    }
+  }
+  step(dt, input) {
     this.time += dt;
     this.state.elapsed += dt;
     const p = this.player;
     const prevY = p.y;
     const wasGrounded = p.grounded;
+    const solids = this.solids();
+    advanceAction(this, dt, input);
+    const locked = !!p.action;
+    if (locked) input = { ...input, jump: false, dash: false, up: false,
+      down: false, interact: false, sprint: false, heal: false,
+      left: p.action.kind === "swing" && input.left,
+      right: p.action.kind === "swing" && input.right };
     p.dashCooldown = Math.max(0, p.dashCooldown - dt);
     p.invulnerable = Math.max(0, p.invulnerable - dt);
     p.land = Math.max(0, p.land - dt);
@@ -175,6 +207,7 @@ export class Game {
       p.y += (input.down ? 1 : -1) * 205 * dt;
       p.jumps = 0;
     } else if (!ladder || input.left || input.right) p.climbing = false;
+    if (locked) p.climbing = false;
     if (p.buffer > 0 && input.down && wasGrounded) {
       p.drop = 0.25;
       p.y += 5;
@@ -183,7 +216,7 @@ export class Game {
     } else if (
       p.buffer > 0 &&
       (p.coyote > 0 || p.climbing || p.jumps < 2) &&
-      p.dash <= 0
+      p.dash <= 0 && !locked
     ) {
       const first = p.coyote > 0 || p.climbing;
       p.vy = first ? -PHYSICS.jump : -PHYSICS.airJump;
@@ -196,27 +229,37 @@ export class Game {
       this.burst(p.x + p.w / 2, p.y + p.h, first ? 6 : 15, "#b0c9b2");
     }
     if (input.jumpRelease && p.vy < -230) p.vy *= 0.52;
-    if (input.dash && p.dashCooldown <= 0) {
-      p.dash = 0.17;
+    if (input.dash && p.dashCooldown <= 0 && p.actionCooldown <= 0 && !locked &&
+        (p.grounded || !p.airDashed)) {
+      const dodgeDirection = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      if (dodgeDirection) p.facing = dodgeDirection;
+      if (p.grounded) beginAction(this, "dodge");
+      else { p.dash = 0.17; p.airDashed = true; }
       p.dashCooldown = 0.7;
       p.climbing = false;
       this.emit("dash");
       this.burst(p.x, p.y + 30, 10, "#9fbeb1");
     }
     if (!p.climbing) {
-      if (p.dash > 0) {
+      if (p.action?.kind === "dodge") {
+        const t = p.action.time / .32;
+        p.vx = p.action.facing * (650 - t * 320);
+        p.vy = Math.min(PHYSICS.maxFall, p.vy + PHYSICS.gravity * dt);
+      } else if (p.dash > 0) {
         p.dash -= dt;
         p.vx = p.facing * PHYSICS.dash;
         p.vy = 0;
       } else {
         const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-        const target = dir * (input.sprint ? PHYSICS.sprint : PHYSICS.speed);
-        const accel = PHYSICS.acceleration * (p.grounded ? 1 : 0.7);
+        const actionScale = p.action?.kind === "swing" ? .26 : 1;
+        const target = dir * (input.sprint ? PHYSICS.sprint : PHYSICS.speed) * actionScale;
+        const braking = !dir || Math.sign(p.vx) !== dir;
+        const accel = p.grounded ? (braking ? PHYSICS.braking : PHYSICS.acceleration) : PHYSICS.airControl;
         p.vx += Math.max(-accel * dt, Math.min(accel * dt, target - p.vx));
-        if (dir) p.facing = dir;
+        if (dir && !p.action) p.facing = dir;
+        if (p.action?.kind === "rest") p.vx = 0;
         p.vy = Math.min(PHYSICS.maxFall, p.vy + PHYSICS.gravity * dt);
       }
-      const solids = this.solids();
       const wasFollowing = p.grounded && p.vy >= 0 && p.drop <= 0;
       p.x += p.vx * dt;
       if (wasFollowing) {
@@ -229,7 +272,7 @@ export class Game {
         if (s.oneWay || p.x + p.w <= s.x || p.x >= s.x + s.w) continue;
         if (s.surface) {
           const top = surfaceHeight(s, p.x + p.w / 2);
-          if (p.y < s.y + s.h && p.y + p.h > top + 2) {
+          if (p.y < s.y + s.h && p.y + p.h > top + .05) {
             if (previousX + p.w <= s.x) p.x = s.x - p.w;
             else if (previousX >= s.x + s.w) p.x = s.x + s.w;
             else p.x = previousX;
@@ -259,7 +302,9 @@ export class Game {
         ) {
           p.y = top - p.h;
           if (!wasGrounded && p.vy > 200) {
-            p.land = 0.16;
+            p.land = .24;
+            p.landingSpeed = p.vy;
+            this.emit("land", { speed: p.vy });
             this.burst(p.x + p.w / 2, top, 8, "#81988c");
             if (p.vy > 970 && p.y - prevY > 0) this.damage(12);
           }
@@ -267,6 +312,7 @@ export class Game {
           p.grounded =
             Math.abs(surfaceSlope(s, p.x + p.w / 2)) <= MAX_WALKABLE_SLOPE;
           p.jumps = 0;
+          p.airDashed = false;
         } else if (
           p.vy < 0 &&
           !s.oneWay &&
@@ -278,6 +324,7 @@ export class Game {
         }
       }
     }
+    updateMotion(p, dt, previousX, wasGrounded, solids);
     if (p.y > WORLD.height) this.respawn(true);
     if (input.heal) this.heal();
     const r = regionAt(p.x + p.w / 2, p.y + p.h);
@@ -339,10 +386,13 @@ export class Game {
   }
   interact(o) {
     if (o.type === "flame") {
-      this.state.health = 100;
+      if (this.player.action || !this.player.grounded) return;
+      beginAction(this, "rest");
+      this.player.action.name = o.name;
+      this.player.facing = o.x >= this.player.x + this.player.w / 2 ? 1 : -1;
+      this.player.action.facing = this.player.facing;
+      this.player.vx = 0;
       this.state.checkpoint = o.id;
-      this.emit("rest", { name: o.name });
-      this.burst(o.x, o.y - 40, 45, "#edbd73");
     }
     if (o.type === "inscription")
       this.emit("read", { title: o.title, text: o.text });
@@ -418,7 +468,8 @@ export class Game {
     return false;
   }
   damage(amount) {
-    if (this.player.invulnerable > 0) return;
+    if (this.player.invulnerable > 0 || dodgeProtected(this.player)) return;
+    this.player.action = null;
     this.state.health = Math.max(0, this.state.health - amount);
     this.player.invulnerable = 0.8;
     this.emit("hurt");
