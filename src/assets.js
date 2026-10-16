@@ -1,13 +1,20 @@
 const ROOT = new URL("../assets/graveyard/", import.meta.url);
+export const ART_FILES = ["atlas.webp", "sky.webp", "flames.webp", "sprites.json",
+  "architecture.webp", "details.webp", "vaults.webp", "depths-sprites.json"];
+const DEPTH_SPRITES = ["tower", "burial-bay", "pillar", "sealed-door", "bell",
+  "sarcophagus", "pedestal", "iron-gate", "bones", "chain", "sconce", "balustrade",
+  "masonry", "slabs", "rubble", "banner", "ladder", "bridge", "memorial", "lantern"];
 export class ArtAssets {
   constructor() {
     this.ready = false;
     this.images = {};
     this.rects = {};
+    this.sheets = {};
   }
   async load(onProgress = () => {}) {
     this.ready = false;
     let completed = 0;
+    let openingRects, depthRects;
     const get = async (name) => {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 15000);
@@ -24,10 +31,11 @@ export class ArtAssets {
       }
     };
     const results = await Promise.allSettled(
-      ["atlas.webp", "sky.webp", "flames.webp", "sprites.json"].map(
+      ART_FILES.map(
         async (name) => {
           const value = await get(name);
-          if (name.endsWith(".json")) this.rects = value;
+          if (name === "sprites.json") openingRects = value;
+          else if (name === "depths-sprites.json") depthRects = value;
           else {
             const url = URL.createObjectURL(value),
               image = new Image();
@@ -39,12 +47,14 @@ export class ArtAssets {
               URL.revokeObjectURL(url);
             }
           }
-          onProgress(++completed / 4);
+          onProgress(++completed / ART_FILES.length);
         },
       ),
     );
     const failure = results.find((r) => r.status === "rejected");
     if (failure) throw failure.reason;
+    this.rects = { ...openingRects };
+    this.sheets = {};
     const required = [
       "tree",
       "tree-narrow",
@@ -83,11 +93,25 @@ export class ArtAssets {
       )
     )
       throw new Error("Artwork atlas coordinates are invalid");
+    if (DEPTH_SPRITES.some((id) => !depthRects?.[id]))
+      throw new Error("Depths artwork atlas is incomplete");
+    for (const id of DEPTH_SPRITES) {
+      const { sheet, rect: r } = depthRects[id];
+      const image = this.images[sheet];
+      if (!["architecture", "details"].includes(sheet) || !image ||
+        image.naturalWidth > 2048 || image.naturalHeight > 2048 ||
+        !Array.isArray(r) || r.length !== 4 || r.some((n) => !Number.isFinite(n)) ||
+        r[0] < 0 || r[1] < 0 || r[2] <= 0 || r[3] <= 0 ||
+        r[0] + r[2] > image.naturalWidth || r[1] + r[3] > image.naturalHeight)
+        throw new Error("Depths artwork coordinates are invalid");
+      this.rects[id] = r;
+      this.sheets[id] = sheet;
+    }
     this.ready = true;
   }
   sprite(ctx, id, x, y, w, h) {
     const r = this.rects[id];
-    if (r) ctx.drawImage(this.images.atlas, ...r, x, y, w, h);
+    if (r) ctx.drawImage(this.images[this.sheets[id] || "atlas"], ...r, x, y, w, h);
   }
   cutout(id) {
     const r = this.rects[id],

@@ -23,6 +23,7 @@ export class Renderer extends LegacyRenderer {
     this.quality = "standard";
     this.samples = [];
     this.readyBuilt = false;
+    this.outdoorEnd = 6200;
   }
   resize() {
     const cap = this.quality === "low" ? 1 : 1.5;
@@ -128,12 +129,15 @@ export class Renderer extends LegacyRenderer {
   draw(game, options) {
     const begin = performance.now();
     if (this.assets.ready && !this.readyBuilt) this.prepare();
-    this.weight = this.readyBuilt ? clamp((6200 - game.camera.x) / 650) : 0;
+    this.weight = this.readyBuilt ? this.textureWeight(game) : 0;
     game.particleLimit = this.quality === "low" ? 45 : 120;
     super.draw(game, options);
     this.samples.push(performance.now() - begin);
     if (this.samples.length > 300) this.samples.shift();
   }
+  textureWeight(game) { return clamp((6200 - game.camera.x) / 650); }
+  texturedPlatform(p) { return p.x < 6380; }
+  texturedObject(o) { return o.x < 6000; }
   sky() {
     if (this.weight < 1) super.sky();
     if (!this.weight) return;
@@ -196,7 +200,7 @@ export class Renderer extends LegacyRenderer {
     for (let i = start; i < start + 6; i++) {
       const x = i * 400 + rand(i + 81) * 170,
         ground = this.floorAt(x);
-      if (!ground || x > 6200) continue;
+      if (!ground || x > this.outdoorEnd) continue;
       const y = surfaceHeight(ground, x),
         h = 330 + rand(i + 51) * 200;
       c.globalAlpha = this.weight * 0.78;
@@ -214,7 +218,7 @@ export class Renderer extends LegacyRenderer {
     for (let i = graveStart; i < graveStart + 18; i++) {
       const x = i * 100 + rand(i + 4) * 45,
         p = this.floorAt(x);
-      if (!p || x > 6100) continue;
+      if (!p || x > this.outdoorEnd - 100) continue;
       const h = 28 + rand(i + 39) * 42,
         y = surfaceHeight(p, x);
       this.assets.sprite(
@@ -269,7 +273,7 @@ export class Renderer extends LegacyRenderer {
     }
     c.closePath();
     c.clip();
-    c.fillStyle = p.kind === "earth" ? this.earth : this.rock;
+    c.fillStyle = p.kind === "earth" ? this.earth : (p.x >= 8400 ? this.masonry || this.rock : this.rock);
     c.fillRect(p.x + start, top, w + 2, image.height);
     if (p.kind === "earth") {
       c.globalAlpha = 0.72;
@@ -294,6 +298,19 @@ export class Renderer extends LegacyRenderer {
       else c.lineTo(wx, y);
     }
     c.stroke();
+    this.decorateTerrain(c, p, start, w);
+    c.globalAlpha = 1;
+    const result = { image, x: p.x + start, y: top };
+    this.cache.set(key, result);
+    if (this.cache.size > 36) {
+      const oldest = this.cache.keys().next().value;
+      const old = this.cache.get(oldest);
+      old.image.width = 0;
+      this.cache.delete(oldest);
+    }
+    return result;
+  }
+  decorateTerrain(c, p, start, w) {
     for (let x = 18; x < w; x += 65) {
       const wx = p.x + start + x,
         y = surfaceHeight(p, wx),
@@ -307,19 +324,9 @@ export class Renderer extends LegacyRenderer {
       c.globalAlpha = 0.6;
       this.assets.sprite(c, "roots", wx - 40, y + 4, 95, p.oneWay ? 55 : 95);
     }
-    c.globalAlpha = 1;
-    const result = { image, x: p.x + start, y: top };
-    this.cache.set(key, result);
-    if (this.cache.size > 36) {
-      const oldest = this.cache.keys().next().value;
-      const old = this.cache.get(oldest);
-      old.image.width = 0;
-      this.cache.delete(oldest);
-    }
-    return result;
   }
   platform(p) {
-    if (!this.weight || p.x >= 6380) {
+    if (!this.weight || !this.texturedPlatform(p)) {
       super.platform(p);
       return;
     }
@@ -345,7 +352,7 @@ export class Renderer extends LegacyRenderer {
     c.restore();
   }
   object(o) {
-    if (!this.weight || o.x >= 6000) {
+    if (!this.weight || !this.texturedObject(o)) {
       super.object(o);
       return;
     }
@@ -639,7 +646,7 @@ export class Renderer extends LegacyRenderer {
     for (let i = start; i < start + 10; i++) {
       const x = i * 170,
         p = this.floorAt(x);
-      if (!p || x > 6200) continue;
+      if (!p || x > this.outdoorEnd) continue;
       const y = surfaceHeight(p, x) + 65;
       c.globalAlpha = 0.8 * this.weight;
       aSprite(this.assets, c, "grass", x - 45, y - 45, 110, 65);

@@ -1,18 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { ArtAssets } from "../src/assets.js";
+import { ArtAssets, ART_FILES } from "../src/assets.js";
 const rects = JSON.parse(
   fs.readFileSync(new URL("../assets/graveyard/sprites.json", import.meta.url)),
 );
-test("runtime artwork stays inside the 15 MB opening download budget", () => {
-  const bytes = [
-    "atlas.webp",
-    "sky.webp",
-    "flames.webp",
-    "sprites.json",
-    "concept-no-castles.webp",
-  ].reduce(
+const depths = JSON.parse(fs.readFileSync(new URL("../assets/graveyard/depths-sprites.json", import.meta.url)));
+test("the entire region artwork stays inside the 15 MB download budget", () => {
+  const bytes = [...ART_FILES, "concept-no-castles.webp"].reduce(
     (n, name) =>
       n +
       fs.statSync(new URL(`../assets/graveyard/${name}`, import.meta.url)).size,
@@ -34,7 +29,7 @@ test("artwork failure can be retried and only complete valid assets become ready
     if (String(url).endsWith("atlas.webp") && fail) return { ok: false };
     return {
       ok: true,
-      json: async () => structuredClone(rects),
+      json: async () => structuredClone(String(url).endsWith("depths-sprites.json") ? depths : rects),
       blob: async () => new Blob(["test"]),
     };
   };
@@ -47,12 +42,23 @@ test("artwork failure can be retried and only complete valid assets become ready
     await assets.load((n) => progress.push(n));
     assert.equal(assets.ready, true);
     assert.equal(progress.at(-1), 1);
+    let usedSheet;
+    assets.sprite({ drawImage: (sheet) => { usedSheet = sheet; } }, "tower", 0, 0, 100, 200);
+    assert.equal(usedSheet, assets.images.architecture);
     globalThis.fetch = async (url) => ({
       ok: true,
-      json: async () => ({ ...rects, head: [1200, 1200, 900, 900] }),
+      json: async () => String(url).endsWith("depths-sprites.json") ? depths : ({ ...rects, head: [1200, 1200, 900, 900] }),
       blob: async () => new Blob(["test"]),
     });
     await assert.rejects(assets.load(), /coordinates/);
+    assert.equal(assets.ready, false);
+    globalThis.fetch = async (url) => ({
+      ok: true,
+      json: async () => String(url).endsWith("depths-sprites.json")
+        ? { ...depths, pillar: { sheet: "architecture", rect: [1200, 0, 400, 700] } } : rects,
+      blob: async () => new Blob(["test"]),
+    });
+    await assert.rejects(assets.load(), /Depths artwork coordinates/);
     assert.equal(assets.ready, false);
   } finally {
     globalThis.fetch = fetchBefore;

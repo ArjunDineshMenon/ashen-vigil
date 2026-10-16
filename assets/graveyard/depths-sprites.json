@@ -1,0 +1,182 @@
+{
+  "tower": {
+    "sheet": "architecture",
+    "rect": [
+      165,
+      0,
+      340,
+      627
+    ]
+  },
+  "burial-bay": {
+    "sheet": "architecture",
+    "rect": [
+      720,
+      0,
+      440,
+      627
+    ]
+  },
+  "pillar": {
+    "sheet": "architecture",
+    "rect": [
+      200,
+      627,
+      230,
+      627
+    ]
+  },
+  "sealed-door": {
+    "sheet": "architecture",
+    "rect": [
+      675,
+      625,
+      550,
+      615
+    ]
+  },
+  "bell": {
+    "sheet": "details",
+    "rect": [
+      30,
+      0,
+      255,
+      330
+    ]
+  },
+  "sarcophagus": {
+    "sheet": "details",
+    "rect": [
+      320,
+      75,
+      350,
+      230
+    ]
+  },
+  "pedestal": {
+    "sheet": "details",
+    "rect": [
+      687,
+      30,
+      215,
+      280
+    ]
+  },
+  "iron-gate": {
+    "sheet": "details",
+    "rect": [
+      970,
+      0,
+      250,
+      322
+    ]
+  },
+  "bones": {
+    "sheet": "details",
+    "rect": [
+      0,
+      400,
+      350,
+      180
+    ]
+  },
+  "chain": {
+    "sheet": "details",
+    "rect": [
+      430,
+      300,
+      70,
+      335
+    ]
+  },
+  "sconce": {
+    "sheet": "details",
+    "rect": [
+      705,
+      310,
+      180,
+      335
+    ]
+  },
+  "balustrade": {
+    "sheet": "details",
+    "rect": [
+      925,
+      390,
+      325,
+      208
+    ]
+  },
+  "masonry": {
+    "sheet": "details",
+    "rect": [
+      42,
+      650,
+      250,
+      235
+    ]
+  },
+  "slabs": {
+    "sheet": "details",
+    "rect": [
+      346,
+      650,
+      252,
+      235
+    ]
+  },
+  "rubble": {
+    "sheet": "details",
+    "rect": [
+      617,
+      700,
+      340,
+      200
+    ]
+  },
+  "banner": {
+    "sheet": "details",
+    "rect": [
+      990,
+      612,
+      225,
+      315
+    ]
+  },
+  "ladder": {
+    "sheet": "details",
+    "rect": [
+      100,
+      900,
+      115,
+      350
+    ]
+  },
+  "bridge": {
+    "sheet": "details",
+    "rect": [
+      295,
+      1010,
+      350,
+      195
+    ]
+  },
+  "memorial": {
+    "sheet": "details",
+    "rect": [
+      698,
+      900,
+      185,
+      340
+    ]
+  },
+  "lantern": {
+    "sheet": "details",
+    "rect": [
+      1025,
+      910,
+      160,
+      340
+    ]
+  }
+}
