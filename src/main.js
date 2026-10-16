@@ -381,6 +381,7 @@ function events() {
     if (e.type === "dash") tone(80, 0.1, 0.02);
     if (e.type === "hurt") tone(54, 0.3, 0.05);
     if (e.type === "bell") {
+      renderer.bellRangAt = game.time;
       tone(110, 3, 0.12);
       tone(164, 2, 0.06);
       tone(229, 2.5, 0.04);

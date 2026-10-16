@@ -9,7 +9,8 @@ export class Renderer extends OpeningRenderer {
   constructor(canvas) {
     super(canvas);
     this.outdoorEnd = 8400;
-    this.cinematicEnd = 7400;
+    this.cinematicEnd = 8400;
+    this.bellRangAt = -100;
   }
   prepare() {
     super.prepare();
@@ -57,6 +58,10 @@ export class Renderer extends OpeningRenderer {
       this.prop("burial-bay", 6600, 840, 420, 235, .46);
       this.light(6710, 770, 125, .18);
     }
+    for (const [x, top] of [[7100, 510], [7410, 385], [7630, 265]]) {
+      if (!this.visible(x, 100)) continue;
+      this.prop("pillar", x, 645, 85, 645 - top, .6);
+    }
     c.restore();
   }
   drawLadders() {
@@ -79,7 +84,32 @@ export class Renderer extends OpeningRenderer {
   object(o) {
     if (!this.weight || !this.texturedObject(o) || o.x < 6000) { super.object(o); return; }
     const c = this.ctx;
-    if (o.type === "torch") {
+    if (o.type === "tower") {
+      this.shadow(o.x, o.y, 180, .5);
+      this.prop("tower", o.x, o.y + 6, 390, 690);
+      this.prop("rubble", o.x - 155, o.y + 3, 150, 45, .85);
+    } else if (o.type === "coffin") {
+      this.shadow(o.x, o.y, 90, .5);
+      this.prop("sarcophagus", o.x, o.y, 175, 85);
+    } else if (o.type === "bell") {
+      c.save(); c.translate(o.x, o.y - 145);
+      const ringing = clamp(1 - (this.time - this.bellRangAt) / 7);
+      c.rotate(Math.sin(this.time * 3.6) * (.012 + ringing * .28));
+      this.prop("bell", 0, 145, 92, 120);
+      c.restore();
+    } else if (o.type === "key") {
+      this.prop("pedestal", o.x, o.y, 48, 55);
+      if (!this.game.state.inventory.includes("dungeon-key")) {
+        const y = o.y - 81 + Math.sin(this.time * 2) * 3;
+        this.light(o.x, y, 115, .65);
+        c.save(); c.strokeStyle = "#ecd49a"; c.lineWidth = 2.6;
+        c.shadowColor = "#e5bb70"; c.shadowBlur = 6;
+        c.beginPath(); c.arc(o.x, y - 8, 6, 0, Math.PI * 2);
+        c.moveTo(o.x, y - 2); c.lineTo(o.x, y + 16);
+        c.lineTo(o.x + 7, y + 16); c.moveTo(o.x, y + 10); c.lineTo(o.x + 5, y + 10); c.stroke();
+        c.restore();
+      }
+    } else if (o.type === "torch") {
       this.prop("sconce", o.x, o.y + 30, 44, 95);
       this.light(o.x + 7, o.y - 42, 185, .45 + Math.sin(this.time * 7 + o.x) * .035);
       this.fire(o.x + 7, o.y - 35, 25, 37);
