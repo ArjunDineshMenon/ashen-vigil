@@ -1,0 +1,94 @@
+using System;
+using System.IO;
+using System.Web.Script.Serialization;
+using AshenVigil.Core;
+
+// Runs the actual Unity-independent simulation, without substituting Unity API stubs.
+static class CoreChecks
+{
+    static WorldData world;
+    static int passed;
+    static void Assert(bool value,string message){if(!value)throw new Exception(message);}
+    static void Check(string name,Action test){test();passed++;Console.WriteLine("PASS "+name);}
+    static GameSimulation Fresh(){return new GameSimulation(world);}
+    static void Tick(GameSimulation g,int count,Controls input)
+    {for(int i=0;i<count;i++){g.Update(1f/60,input);g.Events.Clear();}}
+    static void Interact(GameSimulation g,string id){g.Interact(Array.Find(world.objects,o=>o.id==id));}
+    static void Go(GameSimulation g,float x,float floor)
+    {
+        var support=Array.Find(world.platforms,s=>s.y==floor&&x>=s.x&&x<=s.x+s.w);
+        float target=support==null?floor:support.Height(x);
+        for(int frame=0;frame<1800;frame++)
+        {
+            var p=g.Player;float dx=x-p.Center;
+            if(Math.Abs(dx)<24&&Math.Abs(p.Feet-(support==null?floor:support.Height(p.Center)))<3&&p.grounded)return;
+            bool thin=Array.Exists(world.platforms,s=>s.oneWay&&p.Center>=s.x&&p.Center<=s.x+s.w&&Math.Abs(p.Feet-s.Height(p.Center))<3);
+            bool drop=p.grounded&&target>p.Feet+3&&Math.Abs(dx)<90&&thin;
+            bool jump=drop||(p.grounded&&(Math.Abs(dx)>65||target<p.Feet-3))||(!p.grounded&&p.jumps==1&&p.vy>-35);
+            float brake=p.vx*Math.Abs(p.vx)/(2*(p.grounded?2100:1350));
+            g.Update(1f/60,new Controls{right=dx-brake>7,left=dx-brake< -7,jump=jump,down=drop,sprint=!p.grounded||Math.Abs(dx)>160});
+            g.Events.Clear();
+        }
+        throw new Exception("Route stalled at "+g.Player.Center+", "+g.Player.Feet+" heading to "+x+", "+floor);
+    }
+    static void Route(GameSimulation g,float[,] points)
+    {for(int i=0;i<points.GetLength(0);i++)Go(g,points[i,0],points[i,1]);}
+    static int Main(string[] args)
+    {
+        try
+        {
+            world=new JavaScriptSerializer{MaxJsonLength=1000000}.Deserialize<WorldData>(File.ReadAllText(args[0]));
+            Check("world data",()=>{Assert(world.regions.Length==8&&world.platforms.Length==48&&world.objects.Length==63&&world.encounters.Length==9,"Missing exported content");});
+            Check("walk, sprint, brake, slope contact",()=>{
+                var g=Fresh();Tick(g,50,new Controls{right=true});Assert(Math.Abs(g.Player.vx-165)<1,"Walk speed");
+                Tick(g,30,new Controls{right=true,sprint=true});Assert(Math.Abs(g.Player.vx-445)<1,"Sprint speed");
+                Tick(g,30,new Controls());Assert(Math.Abs(g.Player.vx)<1&&g.Player.grounded,"Brake");
+                var s=Array.Find(world.platforms,v=>v.id=="spawn-ground");Assert(Math.Abs(g.Player.Feet-s.Height(g.Player.Center))<.1f,"Feet do not follow terrain");
+            });
+            Check("jump, double jump and air dash",()=>{
+                var g=Fresh();g.Update(1f/60,new Controls{jump=true});Assert(g.Player.jumps==1&&g.Player.vy<0,"First jump");
+                Tick(g,8,new Controls());g.Update(1f/60,new Controls{jump=true});Assert(g.Player.jumps==2&&g.Player.vy< -500,"Double jump");
+                g.Update(1f/60,new Controls{dash=true,right=true});Assert(g.Player.airDashed&&g.Player.vx>700,"Air dash");
+                Tick(g,120,new Controls());Assert(g.Player.grounded&&!g.Player.airDashed,"Landing reset");
+            });
+            Check("perfect dodge consumes one attack only",()=>{
+                var g=Fresh();g.Begin("dodge");g.Player.action.time=.05f;
+                Assert(g.Combat.Receive("a",20,1)=="evaded"&&g.State.health==100,"Perfect dodge window");
+                Assert(g.Combat.Receive("a",20,1)=="evaded","Same attack continuation");
+                Assert(g.Combat.Receive("b",20,1)=="hit"&&g.State.health==80,"Another attack must hurt");
+                g=Fresh();g.Begin("dodge");g.Player.action.time=.2f;
+                Assert(g.Combat.Receive("late",20,1)=="hit","Late dodge grants immunity");
+            });
+            Check("rest animation, checkpoint and save round trip",()=>{
+                var g=Fresh();g.State.health=35;Interact(g,"spawn-flame");Assert(g.State.health==35&&g.Player.action.kind=="rest","Rest should bow before healing");
+                Tick(g,45,new Controls());Assert(g.State.health==100&&g.State.checkpoint=="spawn-flame","Rest restoration");
+                var json=new JavaScriptSerializer();var loaded=new GameSimulation(world,json.Deserialize<SaveData>(json.Serialize(g.State)));
+                Assert(loaded.State.checkpoint=="spawn-flame"&&Math.Abs(loaded.Player.x-590)<1,"Checkpoint restore");
+            });
+            Check("sword active window and combo",()=>{
+                var g=Fresh();Interact(g,"watchman-chest");g.Update(1f/60,new Controls{attack=true});
+                Assert(g.Player.action.kind=="swing"&&!CombatSystem.Blade(g.Player).HasValue,"Windup");
+                Tick(g,11,new Controls());Assert(CombatSystem.Blade(g.Player).HasValue,"Active blade");
+                g.Update(1f/60,new Controls{attack=true});Tick(g,23,new Controls());Assert(g.Player.action!=null&&g.Player.action.combo==1,"Queued return stroke");
+            });
+            Check("cape constraints remain finite during movement",()=>{
+                var g=Fresh();Tick(g,120,new Controls{right=true,sprint=true});Tick(g,40,new Controls{left=true});
+                for(int i=1;i<g.Cape.Nodes.Length;i++){var a=g.Cape.Nodes[i-1];var b=g.Cape.Nodes[i];float d=Maths.Distance(a.x-b.x,a.y-b.y);Assert(!float.IsNaN(d)&&d<=5.21f,"Cape stretch");}
+            });
+            Check("spawn to seal traversal with encounters disabled",()=>{
+                var g=Fresh();g.Combat.Enemies.Clear();Go(g,590,640);Interact(g,"spawn-flame");Go(g,2235,640);Interact(g,"watchman-chest");
+                Route(g,new float[,]{{2940,640},{3240,620},{3610,570},{4000,510},{4450,560},{4880,480},{5380,550},{5830,640},{6200,640}});
+                Interact(g,"grounds-flame");Go(g,8170,640);Interact(g,"dungeon-door");Assert(!g.State.flags.Contains("dungeon-open"),"Door opens without key");
+                Route(g,new float[,]{{7100,510},{7400,385},{7620,265},{8070,185}});Interact(g,"dungeon-key");Go(g,8170,185);Tick(g,145,new Controls{down=true});Go(g,8200,640);Interact(g,"dungeon-door");
+                Route(g,new float[,]{{8500,665},{8870,795},{9240,925},{9600,1055},{10060,1185},{10390,1200},{10800,1260},{11310,1300},{11720,1380},{12400,1420},{13250,1460}});
+                Interact(g,"vigil-flame");Go(g,17530,1460);Interact(g,"sealed-road");Assert(g.State.finished&&g.State.deaths==0&&g.State.visited.Count==8,"Incomplete traversal");
+            });
+            Check("optional sword and lower recovery route",()=>{
+                var g=Fresh();g.Combat.Enemies.Clear();Route(g,new float[,]{{2950,640},{3240,620},{3380,430},{3670,295},{4250,180}});Interact(g,"pilgrim-sword-chest");Assert(g.State.inventory.Contains("pilgrim-sword"),"Optional sword");
+                g.Player=new Body{x=4180,y=850-54};Route(g,new float[,]{{5390,850},{5590,750},{5830,640}});Assert(g.State.deaths==0,"Recovery exit");
+            });
+            Console.WriteLine(passed+" C# core checks passed. Unity rendering and Web builds require the Editor.");return 0;
+        }
+        catch(Exception e){Console.Error.WriteLine(e);return 1;}
+    }
+}

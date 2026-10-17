@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using AshenVigil.Core;
+
+namespace AshenVigil.Unity
+{
+    public sealed class AshenVigilGame : MonoBehaviour
+    {
+        const string SaveKey="ashen-vigil-unity-v1";
+        GameSimulation game;
+        ArtLibrary art;
+        WorldView world;
+        ActorView traveler;
+        readonly List<ActorView> enemies=new List<ActorView>();
+        readonly List<SpriteRenderer> arrows=new List<SpriteRenderer>();
+        Camera view;
+        AudioSource audioSource;
+        AudioClip rustle;
+        Texture2D parchment,leather;
+        GUIStyle titleStyle,bodyStyle,buttonStyle,hudStyle;
+        string menu="title",message="",readTitle="",readText="",failure;
+        float messageUntil,cameraX,cameraY;
+        int selection;
+        bool low,sound;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            if(FindFirstObjectByType<AshenVigilGame>()==null)new GameObject("Ashen Vigil").AddComponent<AshenVigilGame>();
+        }
+        void Awake()
+        {
+            try
+            {
+                Application.targetFrameRate=60;QualitySettings.vSyncCount=1;
+                low=PlayerPrefs.GetInt("ashen-vigil-unity-low",0)==1;
+                art=new ArtLibrary();parchment=Resources.Load<Texture2D>("Art/parchment");leather=Resources.Load<Texture2D>("Art/leather");
+                var cameraObject=new GameObject("Graveyard Camera");cameraObject.transform.SetParent(transform);
+                view=cameraObject.AddComponent<Camera>();view.orthographic=true;view.orthographicSize=3.6f;view.clearFlags=CameraClearFlags.SolidColor;view.backgroundColor=new Color(.025f,.04f,.055f);
+                view.nearClipPlane=.01f;view.farClipPlane=50;cameraObject.AddComponent<AudioListener>();
+                audioSource=gameObject.AddComponent<AudioSource>();audioSource.playOnAwake=false;
+                var samples=new float[6615];var random=new System.Random(41);
+                for(int i=0;i<samples.Length;i++)samples[i]=(float)(random.NextDouble()*2-1)*Mathf.Pow(1-i/(float)samples.Length,3)*.15f;
+                rustle=AudioClip.Create("Cloth and steel",samples.Length,1,44100,false);rustle.SetData(samples,0);
+                SaveData save=null;
+                try{if(PlayerPrefs.HasKey(SaveKey))save=JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(SaveKey));}catch(Exception e){Debug.LogWarning("Save could not be read: "+e.Message);}
+                StartWorld(save);
+            }
+            catch(Exception e){failure="The graveyard could not be opened.\n"+e.Message;Debug.LogException(e);}
+        }
+        void StartWorld(SaveData state)
+        {
+            if(world!=null)world.Dispose();if(traveler!=null)traveler.Dispose();
+            foreach(var e in enemies)e.Dispose();enemies.Clear();
+            foreach(var a in arrows)Destroy(a.gameObject);arrows.Clear();
+            var data=Resources.Load<TextAsset>("World/graveyard");if(data==null)throw new InvalidOperationException("World/graveyard.json is missing.");
+            game=new GameSimulation(JsonUtility.FromJson<WorldData>(data.text),state);
+            world=new WorldView(transform,art,game);traveler=new ActorView(transform,art,"Traveler",180);
+            foreach(var z in game.Combat.Enemies)enemies.Add(new ActorView(transform,art,z.id,150));
+            for(int i=0;i<24;i++)arrows.Add(art.Create(transform,"Arrow "+i,"arrow",190));
+            cameraX=game.Player.Center+110;cameraY=game.Player.y-80;
+        }
+        void Update()
+        {
+            if(game==null||failure!=null)return;
+            if(Input.GetKeyDown(KeyCode.O))sound=!sound;
+            if(Input.GetKeyDown(KeyCode.Escape))SetMenu(menu==""?"pause":menu=="title"?"title":"");
+            if(menu=="")
+            {
+                if(Input.GetKeyDown(KeyCode.I))SetMenu("inventory");
+                else if(Input.GetKeyDown(KeyCode.M))SetMenu("map");
+                else if(Input.GetKeyDown(KeyCode.G))SetMenu("graphics");
+            }
+            if(menu=="")
+            {
+                var input=new Controls{left=Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow),right=Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow),
+                    up=Input.GetKey(KeyCode.W)||Input.GetKey(KeyCode.UpArrow),down=Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow),
+                    sprint=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift),jump=Input.GetKeyDown(KeyCode.Space),jumpRelease=Input.GetKeyUp(KeyCode.Space),
+                    dash=Input.GetKeyDown(KeyCode.K)||Input.GetKeyDown(KeyCode.L),attack=Input.GetKeyDown(KeyCode.J),interact=Input.GetKeyDown(KeyCode.E),heal=Input.GetKeyDown(KeyCode.Q)};
+                game.Update(Time.deltaTime,input);
+                foreach(var e in game.Events)
+                {
+                    if(e.type=="save")Save();
+                    if(e.type=="read"){readTitle=e.title;readText=e.text;SetMenu("read");}
+                    if(e.type=="message"||e.type=="region"){message=e.text;messageUntil=Time.unscaledTime+3.5f;}
+                    if(e.type=="respawn"){cameraX=game.Player.Center+110;cameraY=game.Player.y-80;}
+                    // Combat communicates through movement, sound and impact, without subtitles.
+                    if(sound&&(e.type=="sword-swing"||e.type=="enemy-hit"||e.type=="perfect-dodge"||e.type=="arrow-shot"||e.type=="land"||e.type=="hurt"))
+                    {audioSource.pitch=e.type=="hurt"?.6f:e.type=="perfect-dodge"?1.6f:1;audioSource.PlayOneShot(rustle,.5f);}
+                }
+                game.Events.Clear();
+            }
+            else
+            {
+                if(Input.GetKeyDown(KeyCode.DownArrow)||Input.GetKeyDown(KeyCode.Tab))selection++;
+                if(Input.GetKeyDown(KeyCode.UpArrow))selection--;
+            }
+            float width=view.orthographicSize*200*view.aspect;
+            float targetX=Mathf.Clamp(game.Player.Center+110+game.Player.vx*.25f,width/2,game.World.width-width/2);
+            float targetY=Mathf.Clamp(game.Player.y-80,260,game.World.height-360);
+            cameraX=Mathf.Lerp(cameraX,targetX,1-Mathf.Exp(-Time.deltaTime*5));cameraY=Mathf.Lerp(cameraY,targetY,1-Mathf.Exp(-Time.deltaTime*4));
+            view.transform.position=new Vector3(cameraX*.01f,-cameraY*.01f,-10);
+            world.Update(cameraX,cameraY,width,game.Time,low);traveler.Traveler(game);
+            for(int i=0;i<enemies.Count;i++)enemies[i].Zombie(game.Combat.Enemies[i],game);
+            for(int i=0;i<arrows.Count;i++)
+            {
+                var r=arrows[i];r.enabled=i<game.Combat.Arrows.Count;if(!r.enabled)continue;
+                var a=game.Combat.Arrows[i];ArtLibrary.Place(r,a.x,a.y,29,4,Mathf.Atan2(a.vy,a.vx));
+            }
+        }
+        void SetMenu(string value){menu=value;selection=0;if(game!=null)game.ClearInput();}
+        void Save()
+        {
+            if(game==null)return;
+            try{PlayerPrefs.SetString(SaveKey,JsonUtility.ToJson(game.State));PlayerPrefs.Save();}
+            catch(Exception e){message="Progress could not be saved on this device.";messageUntil=Time.unscaledTime+5;Debug.LogWarning(e.Message);}
+        }
+        void OnApplicationPause(bool paused){if(paused)Save();}
+        void OnApplicationQuit(){Save();}
+        void OnDestroy()
+        {
+            if(world!=null)world.Dispose();if(traveler!=null)traveler.Dispose();foreach(var e in enemies)e.Dispose();
+            if(art!=null)art.Dispose();if(rustle!=null)Destroy(rustle);
+        }
+        void Styles()
+        {
+            if(titleStyle!=null)return;
+            var ink=new Color(.16f,.11f,.065f);
+            titleStyle=new GUIStyle(GUI.skin.label){fontSize=34,alignment=TextAnchor.MiddleCenter,wordWrap=true};titleStyle.normal.textColor=ink;
+            bodyStyle=new GUIStyle(GUI.skin.label){fontSize=19,wordWrap=true};bodyStyle.normal.textColor=ink;
+            buttonStyle=new GUIStyle(GUI.skin.button){fontSize=20,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(20,20,8,8)};
+            hudStyle=new GUIStyle(GUI.skin.label){fontSize=18,wordWrap=true};hudStyle.normal.textColor=new Color(.87f,.83f,.7f);
+        }
+        void OnGUI()
+        {
+            Styles();float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
+            GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1280*scale)/2,(Screen.height-720*scale)/2,0),Quaternion.identity,new Vector3(scale,scale,1));
+            if(failure!=null){GUI.Box(new Rect(180,180,920,320),"");GUI.Label(new Rect(220,220,840,250),failure,hudStyle);return;}
+            if(game==null)return;
+            if(menu=="")
+            {
+                GUI.Label(new Rect(30,22,500,30),game.Region.name,hudStyle);
+                GUI.color=new Color(.12f,.08f,.06f,.9f);GUI.DrawTexture(new Rect(30,58,220,8),Texture2D.whiteTexture);
+                GUI.color=new Color(.62f,.22f,.15f);GUI.DrawTexture(new Rect(30,58,220*game.State.health/100f,8),Texture2D.whiteTexture);GUI.color=Color.white;
+                GUI.Label(new Rect(30,77,430,30),"Health "+game.State.health+"  ·  Draughts "+game.State.heals,hudStyle);
+                GUI.Label(new Rect(30,665,1180,35),"A / D move   Shift sprint   Space jump   J sword   K / L dodge   E interact   Q heal   Esc journal",hudStyle);
+                if(game.Near!=null)GUI.Label(new Rect(450,612,600,35),"E · "+Prompt(game.Near),hudStyle);
+                if(Time.unscaledTime<messageUntil)
+                {GUI.DrawTexture(new Rect(360,105,560,76),parchment,ScaleMode.StretchToFill);GUI.Label(new Rect(382,120,516,50),message,bodyStyle);}
+                return;
+            }
+            GUI.color=new Color(0,0,0,.6f);GUI.DrawTexture(new Rect(0,0,1280,720),Texture2D.whiteTexture);GUI.color=Color.white;
+            bool cover=menu=="title";
+            GUI.DrawTexture(new Rect(210,65,860,595),cover?leather:parchment,ScaleMode.StretchToFill);
+            titleStyle.normal.textColor=cover?new Color(.86f,.73f,.47f):new Color(.16f,.11f,.065f);
+            GUI.Label(new Rect(260,90,760,85),cover?"A S H E N   V I G I L":MenuTitle(),titleStyle);
+            var labels=new List<string>();var actions=new List<Action>();
+            Action<string,Action> add=(label,action)=>{labels.Add(label);actions.Add(action);};
+            float top=205;
+            if(cover)
+            {
+                GUI.Label(new Rect(410,170,550,50),"THE FORSAKEN GRAVEYARD",hudStyle);
+                add("Enter the graveyard",()=>SetMenu(""));
+                add("Through the mist · graphics",()=>SetMenu("graphics"));
+            }
+            else if(menu=="pause")
+            {
+                add("Continue your vigil",()=>SetMenu(""));add("Relics · inventory",()=>SetMenu("inventory"));
+                add("The old road · map",()=>SetMenu("map"));add("Through the mist · graphics",()=>SetMenu("graphics"));
+                add("Begin a new pilgrimage",()=>SetMenu("reset"));add("Return to the cover",()=>SetMenu("title"));
+            }
+            else if(menu=="read")
+            {
+                GUI.Label(new Rect(290,190,700,330),readText,bodyStyle);top=535;add("Fold the scroll",()=>SetMenu(""));
+            }
+            else if(menu=="inventory")
+            {
+                foreach(var item in game.World.items)if(game.State.inventory.Contains(item.id))
+                {
+                    var captured=item;
+                    if(string.IsNullOrEmpty(item.slot))add(item.name+" · carried",()=>{});
+                    else add(item.name+((game.State.equipped.sword==item.id||game.State.equipped.armor==item.id)?" · equipped":" · equip"),()=>game.Equip(captured.id));
+                }
+                if(labels.Count==0)GUI.Label(new Rect(290,175,700,40),"No relics yet. Follow the road to the fallen watchman.",bodyStyle);
+                add("Return",()=>SetMenu(""));
+            }
+            else if(menu=="map")
+            {
+                for(int i=0;i<game.World.regions.Length;i++)
+                {var r=game.World.regions[i];GUI.Label(new Rect(300,185+i*34,700,32),r.numeral+"   "+r.name+(game.State.visited.Contains(r.id)?"  · discovered":""),bodyStyle);}
+                top=500;add("Return",()=>SetMenu(""));
+            }
+            else if(menu=="graphics")
+            {
+                GUI.Label(new Rect(300,180,700,60),"Choose the density of mist and drifting embers.",bodyStyle);top=260;
+                add("Standard"+(!low?" · selected":""),()=>SetQuality(false));add("Low"+(low?" · selected":""),()=>SetQuality(true));add("Return",()=>SetMenu("pause"));
+            }
+            else if(menu=="reset")
+            {
+                GUI.Label(new Rect(300,190,700,100),"Begin again? This replaces your Unity save, including relics and resting flame.",bodyStyle);top=330;
+                add("Keep this vigil",()=>SetMenu("pause"));add("Begin anew",()=>{StartWorld(null);Save();SetMenu("");});
+            }
+            selection=labels.Count==0?0:(selection%labels.Count+labels.Count)%labels.Count;
+            for(int i=0;i<labels.Count;i++)
+            {
+                GUI.backgroundColor=selection==i?new Color(.7f,.56f,.34f):new Color(.34f,.29f,.21f);
+                if(GUI.Button(new Rect(300,top+i*52,680,44),(selection==i?"›  ":"   ")+labels[i],buttonStyle))actions[i]();
+            }
+            GUI.backgroundColor=Color.white;
+            if(Event.current.type==EventType.KeyDown&&(Event.current.keyCode==KeyCode.Return||Event.current.keyCode==KeyCode.KeypadEnter)&&actions.Count>0)
+            {actions[selection]();Event.current.Use();}
+            GUI.Label(new Rect(300,605,700,32),"↑ / ↓ choose   Enter confirm   Esc return   O sound "+(sound?"on":"off"),cover?hudStyle:bodyStyle);
+        }
+        string MenuTitle(){return menu=="read"?readTitle:menu=="inventory"?"Relics of the forgotten":menu=="map"?"The old road":menu=="graphics"?"Through the mist":menu=="reset"?"A new pilgrimage":"The traveler’s journal";}
+        static string Prompt(WorldObject o){return o.type=="flame"?"Rest at the flame":o.type=="chest"?"Open chest":o.type=="key"?"Take the dungeon key":o.type=="inscription"?"Read inscription":o.type=="lever"?"Pull the lever":o.type=="bell"?"Ring the bell":o.type=="door"?"Open the ossuary":"Examine the seal";}
+        void SetQuality(bool value){low=value;PlayerPrefs.SetInt("ashen-vigil-unity-low",low?1:0);QualitySettings.antiAliasing=low?0:2;}
+    }
+}
