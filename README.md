@@ -2,7 +2,7 @@
 
 A keyboard-only, side-scrolling exploration game. Chapter I: **The Forsaken Graveyard**.
 
-The current stage builds the map, traversal, relics and rest points. The traveler can walk, sprint, double jump, dodge and perform a two-stroke sword combo. Enemies and boss AI are not yet included.
+The full graveyard includes traversal, relics, rest points and nine undead encounters. The traveler can walk, sprint, double jump, dodge and perform a two-stroke sword combo, with a simulated cloth cape. Unarmed, cleaver and bow enemies stalk the route; the Gatekeeper boss remains a later stage.
 
 ## Run
 
@@ -53,15 +53,25 @@ All eight areas are implemented. See [the region layout](docs/REGION.md) for the
 
 The opening now includes textured rocky terrain with real slopes, layered woodland, drifting fog, animated fire, and a textured traveler. Press **G** to choose Standard or Low graphics; the choice saves locally. Artwork loading shows progress and supports keyboard retry if a download fails. Both modes keep the same terrain detail and gameplay.
 
-The remaining areas continue that treatment: the Bellkeeper's ruined tower, ornate tomb and key pedestal; the Sunken Ossuary's carved burial walls, bone pits and torchlit descent; the candlelit Last Vigil; and the Gatekeeper's enormous pillars, swaying lanterns and sealed stone door. Routes, loot, checkpoints and saves are preserved. Enemies and boss encounters remain a later stage.
+The remaining areas continue that treatment: the Bellkeeper's ruined tower, ornate tomb and key pedestal; the Sunken Ossuary's carved burial walls, bone pits and torchlit descent; the candlelit Last Vigil; and the Gatekeeper's enormous pillars, swaying lanterns and sealed stone door. Routes, loot, checkpoints and saves are preserved. Resting flames and the opening sword courtyard remain safe.
 
 The title is a worn leather book cover; pause, inventory, map and graphics are parchment journal pages. Inscriptions, loot and messages are scrolls with warm paper, ink and rubric accents. Menus support arrows, Enter, Tab / Shift+Tab and Escape, with responsive layouts and reduced-motion support. The title artwork is menu decoration; gameplay still uses separate terrain and scenery assets.
 
-See the [opening verification report](docs/CINEMATIC-UPGRADE.md), [remaining-area renders and checks](docs/DEPTHS-UPGRADE.md), and [artwork notes and prompts](docs/ARTWORK.md). Runtime artwork for the entire region, including the menu backdrop, totals about 2.88 MiB including the new interface materials. Sustained 60 fps on integrated graphics still needs a foreground laptop playtest.
+See the [opening verification report](docs/CINEMATIC-UPGRADE.md), [remaining-area renders and checks](docs/DEPTHS-UPGRADE.md), and [artwork notes and prompts](docs/ARTWORK.md). Runtime artwork for the entire region, metadata, menu backdrop and interface materials totals 3,380,341 bytes (3.22 MiB). Sustained 60 fps on integrated graphics still needs a foreground laptop playtest.
 
 ![Traveler poses — offscreen engine render](docs/previews/traveler-poses.png)
 
 See the [character implementation and verification](docs/CHARACTER-MECHANICS.md) and [interface artwork source prompts](docs/INTERFACE-ARTWORK.md).
+
+## Undead combat
+
+The Hollow jabs and lunges, Grave Cleavers wind up overhead chops and sweeps, and Burial Hunters fire ballistic arrows or shove at close range. Sword hits stagger enemies; deaths use constrained ragdolls. Enemies follow terrain, stop before pits and cannot attack through walls. Encounters reset on death or reload; relics and checkpoints retain their existing save format.
+
+Press **K / L just before contact** to earn a perfect dodge: the contact must arrive 15–115 ms into the roll. The traveler weaves through that one attack for 120 ms. A second attack can still hit, and rolling early or late gives no blanket immunity. **J** cuts; a second press during the cut queues a return stroke. The cape reacts to momentum, turning, jumping, rolling and resting.
+
+![Undead poses — enlarged offscreen production render](docs/previews/undead-study.png)
+
+See [combat implementation and verification](docs/COMBAT-UPGRADE.md) and the [original undead artwork and final prompt](docs/UNDEAD-ARTWORK.md).
 
 ![Upgraded graveyard opening](docs/previews/cinematic-watchman.jpg)
 
@@ -69,6 +79,6 @@ See the [character implementation and verification](docs/CHARACTER-MECHANICS.md)
 
 ## Development
 
-Run `npm install` to install the optional development Canvas renderer. `npm run check` checks every browser JavaScript file. `npm test` runs 38 simulation, asset-loading and rendering checks using Node's built-in test runner. `npm run render` writes seven local scene views into `artifacts/region-upgrade`; these render the production scene code without a browser or access to the user's save. Playing the static game still needs no installed packages.
+Run `npm install` to install the optional development Canvas renderer. `npm run check` checks every browser JavaScript file. `npm test` runs 55 simulation, asset-loading and rendering checks using Node's built-in test runner. `npm run render` writes seven local scene views into `artifacts/region-upgrade`. `node scripts/render-combat.mjs --motion` writes enemy/cloth studies and a six-second combat sequence (144 frames at 24 fps) into `artifacts/combat-upgrade`. These render the production scene code without a browser or access to the user's save. Playing the static game still needs no installed packages.
 
-World geometry and interactions are in `src/world.js`; shared terrain sampling is in `src/terrain.js`; deterministic movement and game state are in `src/engine.js`. The full-region renderer is in `src/depths.js`, extending `src/cinematic.js` and the common drawing loop in `src/renderer.js`. UI is in `src/main.js`, with the cinematic base in `interface.css` and the book/scroll treatment in `manuscript.css`. `src/actions.js` holds timed actions, `src/motion.js` handles foot placement, `src/traveler.js` draws articulated poses and `src/fire.js` composites the resting flames. Python/Pillow is only needed to package generated source artwork, not to run the game.
+World geometry and interactions are in `src/world.js`; shared terrain sampling is in `src/terrain.js`; deterministic movement and game state are in `src/engine.js`. The full-region renderer is in `src/depths.js`, extending `src/cinematic.js` and the common drawing loop in `src/renderer.js`. UI is in `src/main.js`, with the cinematic base in `interface.css` and the book/scroll treatment in `manuscript.css`. `src/actions.js` holds timed actions, `src/motion.js` handles foot placement, `src/traveler.js` draws articulated poses and `src/fire.js` composites the resting flames. `src/combat.js` owns enemy AI, attacks, arrows and ragdolls; `src/undead.js` draws their articulated textures; `src/cloth.js` simulates and draws the cape. Python/Pillow is only needed to package generated source artwork, not to run the game.

@@ -15,13 +15,13 @@ Implemented 2026-10-17. Refresh the static preview to load the new modules and s
 | Sword | J with an equipped sword | Wind-up, active cut and recovery; press again during the cut to queue one return stroke |
 | Rest | E beside a flame, on the ground | Bow, kneel, recover health, then stand |
 
-The watchman's chest provides the first sword; an existing equipped sword works immediately. The map has no enemy targets yet, so swinging currently exercises the character and weapon mechanics. A world-space active blade sector is exposed for the future enemy system.
+The watchman's chest provides the first sword; an existing equipped sword works immediately. The subsequent [combat upgrade](COMBAT-UPGRADE.md) adds enemy targets, damage, stagger and physical death responses to the shared world-space blade sector.
 
 ## Controller and body
 
 The simulation advances at a fixed 120 Hz, retaining button edges between ticks on high-refresh displays and limiting catch-up after a stall. Walking and sprinting have different speeds and gait cadence. Turning brakes through zero. Ground friction exceeds air control. Coyote time, jump buffering, variable jump height, slope following, double jumping, ladder exits, drop-through ledges and gate collision remain supported.
 
-Actions are transient simulation state, never serialized into saves. The sword has a 170 ms wind-up, 130 ms active phase and 230 ms recovery; one deliberate follow-up press queues a second cut. Dodge lasts 320 ms with a limited protection window from 45–220 ms; it cannot pass walls. Air dash is limited to one per flight. The 2.45-second resting sequence heals after the 650 ms kneel transition, holds for 1.15 seconds, then rises over 650 ms. Taking damage interrupts an action.
+Actions are transient simulation state, never serialized into saves. The sword has a 170 ms wind-up, 130 ms active phase and 230 ms recovery; one deliberate follow-up press queues a second cut. Dodge lasts 320 ms and cannot pass walls. The combat upgrade replaces its original general protection window: contact 15–115 ms into a roll now triggers 120 ms of evasion against only that attack. Air dash is limited to one per flight. The 2.45-second resting sequence heals after the 650 ms kneel transition, holds for 1.15 seconds, then rises over 650 ms. Taking damage interrupts an action.
 
 Textured limb sections rotate around shoulders, elbows, hips and knees. A two-link solver reaches terrain-sampled feet; stance feet stay in world coordinates as the hips advance. Speed drives gait, acceleration drives body lean, impacts compress the legs, and the cloak follows movement. Jumping, ladder climbing, rolling, sword strokes and kneeling have separate poses. The sword is carried on the back while resting, climbing or rolling. This is an authored platformer controller with human body cues; double jumping and air dashing intentionally retain the game's fantasy traversal.
 
