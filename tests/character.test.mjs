@@ -39,12 +39,12 @@ test("reversing direction brakes through zero and air control preserves momentum
   const vx = g.player.vx; g.update(1 / 120, { left: true });
   assert.ok(vx - g.player.vx <= PHYSICS.airControl / 120 + .001);
 });
-test("ground dodge has limited protection, locks direction and cannot pass the dungeon gate", () => {
+test("ground dodge locks direction, has no blanket immunity and cannot pass the dungeon gate", () => {
   const g = ready(); Object.assign(g.player, { x: 8180, y: 586 });
   g.update(1 / 120, { dash: true });
   assert.equal(g.player.action.kind, "dodge"); assert.equal(dodgeProtected(g.player), false);
   step(g, .09, { left: true });
-  assert.equal(dodgeProtected(g.player), true); g.damage(20); assert.equal(g.state.health, 100);
+  assert.equal(dodgeProtected(g.player), false);
   step(g, .2); assert.equal(dodgeProtected(g.player), false);
   assert.ok(g.player.x + g.player.w <= 8250);
   step(g, .05); g.update(1 / 120, { dash: true }); assert.equal(g.player.action, null);

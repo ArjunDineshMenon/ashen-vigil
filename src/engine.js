@@ -14,8 +14,10 @@ import {
   followsSurface,
   MAX_WALKABLE_SLOPE,
 } from "./terrain.js";
-import { advanceAction, beginAction, dodgeProtected } from "./actions.js";
+import { advanceAction, beginAction } from "./actions.js";
 import { updateMotion } from "./motion.js";
+import { updateCape } from "./cloth.js";
+import { resetCombat, updateCombat } from "./combat.js";
 export const PHYSICS = {
   gravity: 1850,
   speed: 165,
@@ -106,6 +108,7 @@ export class Game {
     this.shake = 0;
     this.accumulator = 0;
     this.pendingInput = {};
+    resetCombat(this);
   }
   makePlayer() {
     const cp = objects.find((o) => o.id === this.state.checkpoint);
@@ -139,6 +142,9 @@ export class Game {
       airDashed: false,
       landingSpeed: 0,
       motion: null,
+      cape: null,
+      weave: null,
+      knockback: 0,
     };
   }
   emit(type, data = {}) {
@@ -187,6 +193,7 @@ export class Game {
     p.drop = Math.max(0, p.drop - dt);
     this.shake = Math.max(0, this.shake - dt * 20);
     const previousX = p.x;
+    if(p.knockback){p.vx+=p.knockback*dt*14;p.knockback*=Math.exp(-dt*14);}
     if (input.jump) p.buffer = 0.14;
     else p.buffer = Math.max(0, p.buffer - dt);
     p.coyote = wasGrounded ? 0.12 : Math.max(0, p.coyote - dt);
@@ -325,7 +332,10 @@ export class Game {
       }
     }
     updateMotion(p, dt, previousX, wasGrounded, solids);
-    if (p.y > WORLD.height) this.respawn(true);
+    updateCape(p, dt, this.time, solids);
+    if (p.y > WORLD.height) { this.respawn(true); return; }
+    updateCombat(this, dt, solids);
+    if(this.player!==p)return;
     if (input.heal) this.heal();
     const r = regionAt(p.x + p.w / 2, p.y + p.h);
     if (!this.state.visited.includes(r.id)) {
@@ -468,7 +478,7 @@ export class Game {
     return false;
   }
   damage(amount) {
-    if (this.player.invulnerable > 0 || dodgeProtected(this.player)) return;
+    if (this.player.invulnerable > 0) return;
     this.player.action = null;
     this.state.health = Math.max(0, this.state.health - amount);
     this.player.invulnerable = 0.8;
@@ -496,6 +506,7 @@ export class Game {
     this.state.health = 100;
     if (fell) this.state.deaths++;
     this.player = this.makePlayer();
+    resetCombat(this);
     this.camera.x = Math.max(0, this.player.x - 450);
     this.camera.y = Math.max(-100, this.player.y - 400);
     this.emit("respawn", { fell });

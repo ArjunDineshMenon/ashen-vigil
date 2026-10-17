@@ -64,6 +64,7 @@ export class Renderer {
     this.drawLadders();
     for (const o of objects)
       if (this.visible(o.x - (o.w || 0) / 2, o.w || 300)) this.object(o);
+    this.enemies?.();
     this.player(game.player);
     for (const a of game.particles) {
       c.globalAlpha = Math.min(1, a.life * 2);

@@ -1,5 +1,22 @@
 import { surfaceHeight } from "./terrain.js";
+import { restAmount } from "./actions.js";
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+// The renderer and cloth pin share the same animated torso transform.
+export function travelerBody(p,time) {
+  const m=p.motion,rest=restAmount(p),roll=p.action?.kind==="dodge"&&!p.weave;
+  const attack=p.action?.kind==="swing"?p.action:null;
+  const moving=p.grounded&&Math.abs(p.vx)>12&&!p.action;
+  const phase=(m?.phase||0)*Math.PI*2;
+  const bob=moving?Math.cos(phase*2)*1.3:Math.sin(time*2.1)*.45;
+  const weave=p.weave?Math.sin(Math.PI*p.weave.remaining/.12):0;
+  const hip={x:rest*5+weave*7,y:roll?-20:-27+(m?.compression||0)+rest*15+bob+weave*11};
+  const facing=attack?.facing||p.facing;
+  const attackLean=attack?(attack.time<.17?-.2*attack.time/.17
+    :attack.time<.30?-.2+.5*(attack.time-.17)/.13
+    :.3*(1-clamp((attack.time-.30)/.23,0,1))):0;
+  const lean=(m?.lean||0)*facing+rest*.68+(roll?.6:0)+attackLean-weave*.6;
+  return {rest,roll,attack,moving,phase,hip,facing,lean};
+}
 export function twoBone(start, end, upper, lower, bend = 1) {
   const dx = end.x - start.x, dy = end.y - start.y;
   const distance = clamp(Math.hypot(dx, dy), .001, upper + lower - .001);

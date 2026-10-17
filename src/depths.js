@@ -1,11 +1,13 @@
 import { Renderer as OpeningRenderer } from "./cinematic.js";
 import { ladders } from "./world.js";
 import { surfaceHeight } from "./terrain.js";
+import { drawUndead } from "./undead.js";
 
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
 const noise = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 export class Renderer extends OpeningRenderer {
+  enemies() { drawUndead(this); }
   constructor(canvas) {
     super(canvas);
     this.outdoorEnd = 8400;

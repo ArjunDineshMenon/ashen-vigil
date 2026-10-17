@@ -32,7 +32,7 @@ export async function createHarness(quality = "standard") {
     renderer.assets.images[file.split(".")[0]] = image;
   }
   renderer.assets.rects = JSON.parse(await fs.readFile(new URL("../assets/graveyard/sprites.json", import.meta.url)));
-  const extra = JSON.parse(await fs.readFile(new URL("../assets/graveyard/depths-sprites.json", import.meta.url)));
+  const extra = { ...JSON.parse(await fs.readFile(new URL("../assets/graveyard/depths-sprites.json", import.meta.url))), ...JSON.parse(await fs.readFile(new URL("../assets/graveyard/undead-sprites.json", import.meta.url))) };
   for (const [id, { sheet, rect }] of Object.entries(extra)) {
     renderer.assets.rects[id] = rect;
     renderer.assets.sheets[id] = sheet;

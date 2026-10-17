@@ -47,8 +47,8 @@ export function advanceAction(game, dt, input) {
     else game.emit("message", { text: "Your hands are empty. Find the watchman’s sword to draw steel." });
   }
 }
-export function dodgeProtected(p) {
-  return p.action?.kind === "dodge" && p.action.time >= .045 && p.action.time < .22;
+export function dodgeProtected(p, attackId) {
+  return !!attackId && p.weave?.attackId === attackId && p.weave.remaining > 0;
 }
 export function restAmount(p) {
   if (p.action?.kind !== "rest") return 0;
@@ -56,8 +56,7 @@ export function restAmount(p) {
   const n = Math.max(0, Math.min(1, t < kneel ? t / kneel : 1 - Math.max(0, t - kneel - hold) / rise));
   return n * n * (3 - 2 * n);
 }
-// World-space active blade sector. A future enemy system can use this without
-// changing the controller; no enemies or damage targets are introduced here.
+// World-space active blade sector, shared with enemy hit detection.
 export function swordStrike(p) {
   const a = p.action;
   if (a?.kind !== "swing" || a.time < .17 || a.time >= .30) return null;

@@ -103,11 +103,11 @@ function save() {
     $("save-state").textContent = "SAVING UNAVAILABLE";
   }
 }
-function toast(text) {
+function toast(text, duration=4200) {
   $("toast").textContent = text;
   $("toast").classList.add("visible");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $("toast").classList.remove("visible"), 4200);
+  toastTimer = setTimeout(() => $("toast").classList.remove("visible"), duration);
 }
 function showArea(region) {
   $("area-number").textContent = `THE FORSAKEN GRAVEYARD · ${region.numeral}`;
@@ -183,7 +183,7 @@ function renderInventory() {
     "Relics of the forgotten",
     "INVENTORY",
     body +
-      `<p class="note">Healing draughts: ${game.state.heals} · Kneel at a resting flame to recover.<br>Equip a sword and press J to swing. Press J again during the cut for a return stroke. The graveyard’s enemies have yet to awaken.</p>`,
+      `<p class="note">Healing draughts: ${game.state.heals} · Kneel at a resting flame to recover.<br>Equip a sword and press J to swing. Press J again during the cut for a return stroke. The dead now stalk the road. Watch their wind-up; dodge just as a strike reaches you to weave through that single attack.</p>`,
     "<span><kbd>↑</kbd><kbd>↓</kbd> Select</span><span><kbd>↵</kbd> Equip</span><button data-close>Return <kbd>I</kbd> / <kbd>Esc</kbd></button>",
   );
 }
@@ -229,7 +229,7 @@ function renderPause() {
       ["settings", "Through the mist", `Graphics · ${renderer.quality === "low" ? "Low" : "Standard"}`],
       ["title", "Leave the path", "Return to the title screen"],
       ["reset", "Begin a new pilgrimage", "Start over · erases this vigil"],
-    ].map(([action, label, detail], i) => `<button class="${selection === i ? "selected" : ""}" data-${action}><span>${label}<small>${detail}</small></span><span class="menu-mark" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span></button>`).join("")}</div><aside class="pause-aside"><div class="eyebrow">THE TRAVELER’S GUIDE</div><p>The flame remembers<br>where you rest.</p><div class="control-list"><span><kbd>A</kbd> <kbd>D</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Space</kbd> Jump twice</span><span><kbd>K</kbd> / <kbd>L</kbd> Dodge</span><span><kbd>W</kbd> <kbd>S</kbd> Climb</span><span><kbd>S</kbd> + <kbd>Space</kbd> Drop</span><span><kbd>E</kbd> Interact</span><span><kbd>J</kbd> Sword / combo</span><span><kbd>Q</kbd> Heal</span><span><kbd>I</kbd> Relics</span><span><kbd>M</kbd> Map</span><span><kbd>O</kbd> Sound</span></div><p class="note">Progress saves at interactions and discoveries. Falls return you to your flame.</p><p class="note">A grounded dodge evades; in the air it becomes a dash. Draw your sword with J. Press again during a cut for a return stroke.</p></aside></div>`,
+    ].map(([action, label, detail], i) => `<button class="${selection === i ? "selected" : ""}" data-${action}><span>${label}<small>${detail}</small></span><span class="menu-mark" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span></button>`).join("")}</div><aside class="pause-aside"><div class="eyebrow">THE TRAVELER’S GUIDE</div><p>The flame remembers<br>where you rest.</p><div class="control-list"><span><kbd>A</kbd> <kbd>D</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Space</kbd> Jump twice</span><span><kbd>K</kbd> / <kbd>L</kbd> Dodge</span><span><kbd>W</kbd> <kbd>S</kbd> Climb</span><span><kbd>S</kbd> + <kbd>Space</kbd> Drop</span><span><kbd>E</kbd> Interact</span><span><kbd>J</kbd> Sword / combo</span><span><kbd>Q</kbd> Heal</span><span><kbd>I</kbd> Relics</span><span><kbd>M</kbd> Map</span><span><kbd>O</kbd> Sound</span></div><p class="note">Progress saves at interactions and discoveries. Falls return you to your flame.</p><p class="note">K / L rolls; in the air it dashes. A precisely timed roll weaves through one incoming attack for a split second. J swings your sword; press again during the cut for a return stroke.</p></aside></div>`,
     "<span><kbd>↑</kbd><kbd>↓</kbd> Select</span><span><kbd>↵</kbd> Confirm</span><button data-close>Return <kbd>Esc</kbd></button>",
   );
 }
@@ -385,6 +385,10 @@ function events() {
     }
     if (e.type === "jump") tone(e.air ? 190 : 120, 0.12, 0.015);
     if (e.type === "sword-swing") rustle(.17, .055, 950);
+    if (e.type === "perfect-dodge") { toast("Perfect dodge · slipped through the attack",1100); rustle(.12,.045,1900); }
+    if (e.type === "enemy-hit") { rustle(.1,.06,220); game.shake=Math.max(game.shake,1.3); }
+    if (e.type === "enemy-killed") rustle(.3,.05,120);
+    if (e.type === "arrow-shot") rustle(.11,.035,1400);
     if (e.type === "land") rustle(.12, Math.min(.07, e.speed / 15000), 180);
     if (e.type === "rest-start") rustle(.32, .025, 350);
     if (e.type === "dash") tone(80, 0.1, 0.02);
@@ -424,7 +428,7 @@ function rustle(duration, volume, frequency) {
 let nextCrackle = 0, lastFootfall = 0;
 function updateUI() {
   const action = game.player.action;
-  $("action-state").textContent = action?.kind === "rest"
+  $("action-state").textContent = game.player.weave ? "Perfect weave" : action?.kind === "rest"
     ? (action.time < .65 ? "Bowing to the flame…" : action.time < 1.8 ? "Resting · the flame remembers" : "Rising…")
     : action?.kind === "swing" ? (action.time < .17 ? "Drawing steel" : action.time < .30 ? "Sword stroke" : "Recovering")
     : action?.kind === "dodge" ? "Dodge" : "";
@@ -480,7 +484,7 @@ function tutorialFor(p) {
   if (p.x < 1500)
     return "<strong>Beyond the ruined arch.</strong><br>Hold <kbd>Shift</kbd> to run. Tap or hold <kbd>Space</kbd> for short or high jumps.";
   if (p.x > 1600 && p.x < 2750 && game.state.equipped.sword)
-    return "<strong>A blade remembered.</strong><br><kbd>J</kbd> to swing. Press again during the cut to follow through. <kbd>K</kbd> / <kbd>L</kbd> to dodge.";
+    return "<strong>A blade remembered.</strong><br><kbd>J</kbd> to swing. Press again during the cut to follow through. Watch the dead beyond the chest: <kbd>K</kbd> / <kbd>L</kbd> just before impact weaves through one attack.";
   if (p.x > 2750 && p.x < 3650)
     return "<strong>The road has fallen.</strong><br><kbd>Space</kbd> again in the air to double jump. <kbd>L</kbd> to dash. A lower path catches early falls.";
   if (p.x > 6300 && p.x < 6850)

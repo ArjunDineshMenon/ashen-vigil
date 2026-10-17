@@ -1,19 +1,15 @@
-import { twoBone, clamp } from "./motion.js";
-import { restAmount, swordStrike } from "./actions.js";
+import { twoBone, clamp, travelerBody } from "./motion.js";
+import { swordStrike } from "./actions.js";
+import { drawCape } from "./cloth.js";
 
 // All joints are measured from the feet. Textured limb slices rotate around
 // joints, while the two-link solver keeps planted boots on the sampled surface.
 export function drawTraveler(renderer, p) {
   const c = renderer.ctx, a = renderer.assets, m = p.motion;
   const center = p.x + p.w / 2, feet = p.y + p.h;
-  const rest = restAmount(p), roll = p.action?.kind === "dodge";
-  const attack = p.action?.kind === "swing" ? p.action : null;
-  const moving = p.grounded && Math.abs(p.vx) > 12 && !p.action;
-  const phase = (m?.phase || 0) * Math.PI * 2;
-  const bob = moving ? Math.cos(phase * 2) * 1.3 : Math.sin(renderer.time * 2.1) * .45;
-  const hip = { x: rest * 5, y: -27 + (m?.compression || 0) + rest * 15 + bob };
-  const facing = attack?.facing || p.facing;
+  const {rest,roll,attack,moving,phase,hip,facing,lean}=travelerBody(p,renderer.time);
   renderer.shadow(center, feet, roll ? 25 : 18, p.grounded ? .6 : .12);
+  drawCape(renderer,p);
   c.save(); c.translate(center, feet); c.scale(facing, 1);
   c.globalAlpha = renderer.weight;
   if (p.invulnerable > 0 && Math.floor(renderer.time * 18) % 2) c.globalAlpha *= .6;
@@ -21,7 +17,6 @@ export function drawTraveler(renderer, p) {
     c.translate(0, -20);
     c.rotate(p.action.time / .32 * Math.PI * 2);
     c.translate(0, 20);
-    hip.y = -20;
   }
   function segment(id, from, to, width, half = 0, shade = false) {
     const rect = a.rects[id], length = Math.hypot(to.x - from.x, to.y - from.y);
@@ -51,16 +46,7 @@ export function drawTraveler(renderer, p) {
     c.beginPath(); c.moveTo(foot.x - 2, foot.y); c.lineTo(foot.x + 6, foot.y); c.stroke();
   }
   leg(0); leg(1);
-  const attackLean = attack ? (attack.time < .17 ? -.2 * attack.time / .17
-    : attack.time < .30 ? -.2 + .5 * (attack.time - .17) / .13
-    : .3 * (1 - clamp((attack.time - .30) / .23, 0, 1))) : 0;
-  const lean = (m?.lean || 0) * facing + rest * .68 + (roll ? .6 : 0) + attackLean;
   c.save(); c.translate(hip.x, hip.y); c.rotate(lean);
-  // A hanging rear cloak follows gait and acceleration without moving the feet.
-  c.save(); c.beginPath(); c.moveTo(-9, -17); c.lineTo(9, -15);
-  c.quadraticCurveTo(-5, 9, -15 - Math.abs(p.vx) * .012, 17 + Math.sin(phase - .6) * 2);
-  c.lineTo(-15, 9); c.closePath(); c.clip();
-  a.sprite(c, "torso", -24, -19, 40, 43); c.restore();
   a.sprite(c, "torso", -14, -20, 28, 30);
   c.save(); c.translate(0, -22); c.rotate(rest * .3);
   a.sprite(c, "head", -10, -13, 21, 21); c.restore();
