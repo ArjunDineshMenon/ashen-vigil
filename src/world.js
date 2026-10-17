@@ -512,7 +512,7 @@ export const objects = [
     x: 13950,
     y: 1460,
     title: "The keeper of the road",
-    text: "Five kingdoms passed beneath this arch. None returned.\n\nThe Gatekeeper’s chamber stretches east. Walk its length, and find the ancient seal.\n\nThis is the end of the map stage. No encounter will begin, and the entrance remains open.",
+    text: "Five kingdoms passed beneath this arch. None returned.\n\nThe Gatekeeper’s chamber stretches east. Walk its length, and find the ancient seal.\n\nThe dead roam this hall. Beyond the seal, the Gatekeeper still sleeps. The entrance remains open.",
   },
 ];
 export const items = {

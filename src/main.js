@@ -405,7 +405,7 @@ function events() {
         "complete",
         "The vigil has only begun",
         "REGION EXPLORED",
-        '<p>Beyond this seal waits the Gatekeeper. For now, the ancient hall is yours to explore.</p><p class="note">The Forsaken Graveyard map ends here. Return to find the relics you missed, ring the bell, or retrace your path through the shortcut. The boss encounter will arrive with combat.</p>',
+        '<p>Beyond this seal waits the Gatekeeper. For now, the ancient hall is yours to explore.</p><p class="note">Your path ends at the ancient seal. Return to find the relics you missed, ring the bell, or retrace your path through the shortcut. The Gatekeeper’s awakening is still to come.</p>',
         "<button data-close>Remain in the hall <kbd>↵</kbd></button>",
       );
   }
