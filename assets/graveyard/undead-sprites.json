@@ -1,0 +1,110 @@
+{
+  "fist-head": {
+    "sheet": "undead",
+    "rect": [
+      102,
+      29,
+      224,
+      277
+    ]
+  },
+  "axe-head": {
+    "sheet": "undead",
+    "rect": [
+      414,
+      17,
+      240,
+      293
+    ]
+  },
+  "bow-head": {
+    "sheet": "undead",
+    "rect": [
+      758,
+      32,
+      284,
+      278
+    ]
+  },
+  "fist-torso": {
+    "sheet": "undead",
+    "rect": [
+      82,
+      310,
+      227,
+      376
+    ]
+  },
+  "axe-torso": {
+    "sheet": "undead",
+    "rect": [
+      413,
+      310,
+      250,
+      378
+    ]
+  },
+  "bow-torso": {
+    "sheet": "undead",
+    "rect": [
+      770,
+      310,
+      276,
+      378
+    ]
+  },
+  "undead-arm": {
+    "sheet": "undead",
+    "rect": [
+      129,
+      691,
+      120,
+      353
+    ]
+  },
+  "undead-leg": {
+    "sheet": "undead",
+    "rect": [
+      460,
+      691,
+      171,
+      343
+    ]
+  },
+  "cape-cloth": {
+    "sheet": "undead",
+    "rect": [
+      759,
+      695,
+      267,
+      353
+    ]
+  },
+  "cleaver": {
+    "sheet": "undead",
+    "rect": [
+      150,
+      1058,
+      134,
+      373
+    ]
+  },
+  "bow": {
+    "sheet": "undead",
+    "rect": [
+      495,
+      1050,
+      104,
+      377
+    ]
+  },
+  "arrow": {
+    "sheet": "undead",
+    "rect": [
+      719,
+      1205,
+      343,
+      55
+    ]
+  }
+}

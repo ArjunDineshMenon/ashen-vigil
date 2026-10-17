@@ -1,6 +1,6 @@
 const ROOT = new URL("../assets/graveyard/", import.meta.url);
 export const ART_FILES = ["atlas.webp", "sky.webp", "flames.webp", "sprites.json",
-  "architecture.webp", "details.webp", "vaults.webp", "depths-sprites.json"];
+  "architecture.webp", "details.webp", "vaults.webp", "depths-sprites.json", "undead.webp", "undead-sprites.json"];
 const DEPTH_SPRITES = ["tower", "burial-bay", "pillar", "sealed-door", "bell",
   "sarcophagus", "pedestal", "iron-gate", "bones", "chain", "sconce", "balustrade",
   "masonry", "slabs", "rubble", "banner", "ladder", "bridge", "memorial", "lantern"];
@@ -14,7 +14,7 @@ export class ArtAssets {
   async load(onProgress = () => {}) {
     this.ready = false;
     let completed = 0;
-    let openingRects, depthRects;
+    let openingRects, depthRects, undeadRects;
     const get = async (name) => {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 15000);
@@ -36,6 +36,7 @@ export class ArtAssets {
           const value = await get(name);
           if (name === "sprites.json") openingRects = value;
           else if (name === "depths-sprites.json") depthRects = value;
+          else if (name === "undead-sprites.json") undeadRects = value;
           else {
             const url = URL.createObjectURL(value),
               image = new Image();
@@ -106,6 +107,14 @@ export class ArtAssets {
         throw new Error("Depths artwork coordinates are invalid");
       this.rects[id] = r;
       this.sheets[id] = sheet;
+    }
+    const undeadIDs = ["fist-head","axe-head","bow-head","fist-torso","axe-torso","bow-torso","undead-arm","undead-leg","cape-cloth","cleaver","bow","arrow"];
+    for(const id of undeadIDs) {
+      const entry=undeadRects?.[id], r=entry?.rect, image=this.images.undead;
+      if(entry?.sheet!=="undead" || !image || image.naturalWidth>2048 || image.naturalHeight>2048 ||
+        !Array.isArray(r)||r.length!==4||r.some(n=>!Number.isFinite(n))||r[0]<0||r[1]<0||r[2]<=0||r[3]<=0||
+        r[0]+r[2]>image.naturalWidth||r[1]+r[3]>image.naturalHeight) throw new Error("Undead artwork coordinates are invalid");
+      this.rects[id]=r; this.sheets[id]="undead";
     }
     this.ready = true;
   }

@@ -6,6 +6,8 @@ const rects = JSON.parse(
   fs.readFileSync(new URL("../assets/graveyard/sprites.json", import.meta.url)),
 );
 const depths = JSON.parse(fs.readFileSync(new URL("../assets/graveyard/depths-sprites.json", import.meta.url)));
+const undead = JSON.parse(fs.readFileSync(new URL("../assets/graveyard/undead-sprites.json", import.meta.url)));
+
 test("the entire region artwork stays inside the 15 MB download budget", () => {
   const bytes = [...ART_FILES, "concept-no-castles.webp"].reduce(
     (n, name) =>
@@ -24,14 +26,14 @@ test("artwork failure can be retried and only complete valid assets become ready
   let fail = true;
   globalThis.Image = class {
     naturalWidth = 1254;
-    naturalHeight = 1254;
+    naturalHeight = 1448;
     async decode() {}
   };
   globalThis.fetch = async (url) => {
     if (String(url).endsWith("atlas.webp") && fail) return { ok: false };
     return {
       ok: true,
-      json: async () => structuredClone(String(url).endsWith("depths-sprites.json") ? depths : rects),
+      json: async () => structuredClone(String(url).endsWith("undead-sprites.json") ? undead : String(url).endsWith("depths-sprites.json") ? depths : rects),
       blob: async () => new Blob(["test"]),
     };
   };
