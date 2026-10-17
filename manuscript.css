@@ -81,6 +81,7 @@
 #tutorial kbd { color: #4a301c; background: #9d78443b; border-color: #74502b66; }
 #interaction { background: linear-gradient(#1c110999,#110b09aa),url("assets/interface/leather.webp") center / 250px; border-color: #b08b50; }
 #action-state { position:absolute; left:50%; bottom:102px; transform:translateX(-50%); color:#e2c79e; font:italic 15px Georgia,serif; text-shadow:0 2px 8px #000; pointer-events:none; }
+#loading-label:not(.error) { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .bottom-controls { flex-wrap: wrap; gap: 13px; }
 @media(max-width:600px) {
   .title-screen { justify-content:flex-start; padding:65px 25px 30px; }

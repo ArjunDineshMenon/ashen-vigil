@@ -67,6 +67,7 @@ async function loadArtwork() {
   $("start-button").disabled = true;
   $("continue-button").disabled = true;
   $("loading-state").hidden = false;
+  $("loading-label").classList.remove("error");
   $("loading-label").textContent = "Preparing the graveyard · 0%";
   $("loading-progress").value = 0;
   $("loading-progress").hidden = false;
@@ -81,6 +82,7 @@ async function loadArtwork() {
     $("start-button").innerHTML = '<span>Enter the graveyard<small>The Unmarked Tomb</small></span><kbd>↵</kbd>';
   } catch {
     artworkFailed = true;
+    $("loading-label").classList.add("error");
     $("loading-label").textContent =
       "The artwork could not be loaded. Check your connection and retry.";
     $("loading-progress").hidden = true;
@@ -385,7 +387,7 @@ function events() {
     }
     if (e.type === "jump") tone(e.air ? 190 : 120, 0.12, 0.015);
     if (e.type === "sword-swing") rustle(.17, .055, 950);
-    if (e.type === "perfect-dodge") { toast("Perfect dodge · slipped through the attack",1100); rustle(.12,.045,1900); }
+    if (e.type === "perfect-dodge") rustle(.12,.045,1900);
     if (e.type === "enemy-hit") { rustle(.1,.06,220); game.shake=Math.max(game.shake,1.3); }
     if (e.type === "enemy-killed") rustle(.3,.05,120);
     if (e.type === "arrow-shot") rustle(.11,.035,1400);
@@ -428,10 +430,9 @@ function rustle(duration, volume, frequency) {
 let nextCrackle = 0, lastFootfall = 0;
 function updateUI() {
   const action = game.player.action;
-  $("action-state").textContent = game.player.weave ? "Perfect weave" : action?.kind === "rest"
+  $("action-state").textContent = action?.kind === "rest"
     ? (action.time < .65 ? "Bowing to the flame…" : action.time < 1.8 ? "Resting · the flame remembers" : "Rising…")
-    : action?.kind === "swing" ? (action.time < .17 ? "Drawing steel" : action.time < .30 ? "Sword stroke" : "Recovering")
-    : action?.kind === "dodge" ? "Dodge" : "";
+    : "";
   const uiSignature = JSON.stringify([
     game.state.health,
     game.state.heals,
