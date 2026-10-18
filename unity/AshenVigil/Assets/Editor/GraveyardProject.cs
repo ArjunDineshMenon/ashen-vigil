@@ -28,13 +28,13 @@ namespace AshenVigil.Unity.Editor
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode||File.Exists(ScenePath))return;
             Directory.CreateDirectory("Assets/Scenes");
-            var previous=SceneManager.GetActiveScene();
-            var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
-            EditorSceneManager.SaveScene(scene,ScenePath);EditorSceneManager.CloseScene(scene,true);
-            if(previous.IsValid())SceneManager.SetActiveScene(previous);
+            var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            EditorSceneManager.SaveScene(scene,ScenePath);
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
             PlayerSettings.companyName="Ashen Vigil";PlayerSettings.productName="Ashen Vigil";
             PlayerSettings.defaultScreenWidth=1366;PlayerSettings.defaultScreenHeight=768;
+            PlayerSettings.defaultIsNativeResolution=true;PlayerSettings.resizableWindow=true;
+            PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
             PlayerSettings.runInBackground=false;
             // The C# input adapter uses keyboard polling through Unity's built-in input module.
             var assets=AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
@@ -71,6 +71,33 @@ namespace AshenVigil.Unity.Editor
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=target,target=BuildTarget.WebGL,options=BuildOptions.None});
             if(report.summary.result==BuildResult.Succeeded)EditorUtility.RevealInFinder(target);
             else Debug.LogError("Browser build failed. Read the first error in the Unity Console.");
+        }
+
+        [MenuItem("Ashen Vigil/Build Windows App")]
+        public static void BuildWindows()
+        {
+            PrepareFirstImport();
+            const BuildTarget target=BuildTarget.StandaloneWindows64;
+            if(!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone,target))
+            {
+                EditorUtility.DisplayDialog("Windows build support is missing","Add Windows Build Support (Mono) to this Editor from Unity Hub, then try again.","OK");
+                return;
+            }
+            if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+            if(EditorUserBuildSettings.activeBuildTarget!=target)
+            {
+                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone,target);
+                Debug.Log("Switching to Windows 64-bit. Wait for Unity to finish importing and compiling, then choose Ashen Vigil > Build Windows App again.");
+                return;
+            }
+            string output=Path.GetFullPath(Path.Combine(Application.dataPath,"../Builds/Windows/AshenVigil.exe"));
+            Directory.CreateDirectory(Path.GetDirectoryName(output));
+            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes=new[]{ScenePath},locationPathName=output,target=target,options=BuildOptions.None
+            });
+            if(report.summary.result==BuildResult.Succeeded)EditorUtility.RevealInFinder(output);
+            else Debug.LogError("Windows app build failed. Read the first error in the Unity Console.");
         }
     }
 }
