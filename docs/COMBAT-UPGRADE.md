@@ -20,7 +20,7 @@ Sword strikes use the existing 130 ms active phase and hit each enemy once per s
 
 K / L starts the existing committed ground roll. Incoming contact must occur between 15 and 115 ms after its start. A successful contact records the attack's unique ID, triggers a brief ducking/weaving pose and protects only that attack for 120 ms. The attack is consumed at contact; an arrow is removed. Each roll can earn this once. A different overlapping attack still deals damage, and early/late rolls receive no general evasion. Air dashes do not earn perfect dodges. Walls remain solid.
 
-The existing 800 ms recovery protection after *taking damage* is separate and unchanged. Perfect dodging does not grant that timer. A short parchment toast and cloth sound confirm success; the HUD's weave label follows the actual 120 ms simulation state.
+The existing 800 ms recovery protection after *taking damage* is separate and unchanged. Perfect dodging does not grant that timer. Cloth sound and the weave animation confirm success. Attack, dodge and weave captions have been removed at the player's request; routine loading text is also visually hidden while progress and error/retry feedback remain available.
 
 ## Body and cloth rendering
 

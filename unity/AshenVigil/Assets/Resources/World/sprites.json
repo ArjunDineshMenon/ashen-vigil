@@ -1,0 +1,484 @@
+{
+  "sprites": [
+    {
+      "id": "tree",
+      "sheet": "atlas",
+      "rect": [
+        8,
+        10,
+        306,
+        300
+      ]
+    },
+    {
+      "id": "tree-narrow",
+      "sheet": "atlas",
+      "rect": [
+        314,
+        8,
+        298,
+        302
+      ]
+    },
+    {
+      "id": "rock",
+      "sheet": "atlas",
+      "rect": [
+        660,
+        42,
+        235,
+        240
+      ]
+    },
+    {
+      "id": "earth",
+      "sheet": "atlas",
+      "rect": [
+        972,
+        48,
+        235,
+        235
+      ]
+    },
+    {
+      "id": "grave",
+      "sheet": "atlas",
+      "rect": [
+        46,
+        383,
+        221,
+        231
+      ]
+    },
+    {
+      "id": "cross",
+      "sheet": "atlas",
+      "rect": [
+        369,
+        321,
+        207,
+        298
+      ]
+    },
+    {
+      "id": "statue",
+      "sheet": "atlas",
+      "rect": [
+        683,
+        320,
+        203,
+        306
+      ]
+    },
+    {
+      "id": "arch",
+      "sheet": "atlas",
+      "rect": [
+        945,
+        318,
+        302,
+        305
+      ]
+    },
+    {
+      "id": "coffin",
+      "sheet": "atlas",
+      "rect": [
+        6,
+        637,
+        308,
+        303
+      ]
+    },
+    {
+      "id": "chest",
+      "sheet": "atlas",
+      "rect": [
+        314,
+        672,
+        298,
+        268
+      ]
+    },
+    {
+      "id": "grass",
+      "sheet": "atlas",
+      "rect": [
+        631,
+        637,
+        306,
+        303
+      ]
+    },
+    {
+      "id": "roots",
+      "sheet": "atlas",
+      "rect": [
+        947,
+        647,
+        296,
+        293
+      ]
+    },
+    {
+      "id": "torso",
+      "sheet": "atlas",
+      "rect": [
+        11,
+        940,
+        303,
+        306
+      ]
+    },
+    {
+      "id": "head",
+      "sheet": "atlas",
+      "rect": [
+        314,
+        940,
+        306,
+        298
+      ]
+    },
+    {
+      "id": "arm",
+      "sheet": "atlas",
+      "rect": [
+        740,
+        940,
+        100,
+        296
+      ]
+    },
+    {
+      "id": "leg",
+      "sheet": "atlas",
+      "rect": [
+        1029,
+        940,
+        160,
+        280
+      ]
+    },
+    {
+      "id": "tower",
+      "sheet": "architecture",
+      "rect": [
+        165,
+        0,
+        340,
+        627
+      ]
+    },
+    {
+      "id": "burial-bay",
+      "sheet": "architecture",
+      "rect": [
+        720,
+        0,
+        440,
+        627
+      ]
+    },
+    {
+      "id": "pillar",
+      "sheet": "architecture",
+      "rect": [
+        200,
+        627,
+        230,
+        627
+      ]
+    },
+    {
+      "id": "sealed-door",
+      "sheet": "architecture",
+      "rect": [
+        675,
+        625,
+        550,
+        615
+      ]
+    },
+    {
+      "id": "bell",
+      "sheet": "details",
+      "rect": [
+        30,
+        0,
+        255,
+        330
+      ]
+    },
+    {
+      "id": "sarcophagus",
+      "sheet": "details",
+      "rect": [
+        320,
+        75,
+        350,
+        230
+      ]
+    },
+    {
+      "id": "pedestal",
+      "sheet": "details",
+      "rect": [
+        687,
+        30,
+        215,
+        280
+      ]
+    },
+    {
+      "id": "iron-gate",
+      "sheet": "details",
+      "rect": [
+        970,
+        0,
+        250,
+        322
+      ]
+    },
+    {
+      "id": "bones",
+      "sheet": "details",
+      "rect": [
+        0,
+        400,
+        350,
+        180
+      ]
+    },
+    {
+      "id": "chain",
+      "sheet": "details",
+      "rect": [
+        430,
+        300,
+        70,
+        335
+      ]
+    },
+    {
+      "id": "sconce",
+      "sheet": "details",
+      "rect": [
+        705,
+        310,
+        180,
+        335
+      ]
+    },
+    {
+      "id": "balustrade",
+      "sheet": "details",
+      "rect": [
+        925,
+        390,
+        325,
+        208
+      ]
+    },
+    {
+      "id": "masonry",
+      "sheet": "details",
+      "rect": [
+        42,
+        650,
+        250,
+        235
+      ]
+    },
+    {
+      "id": "slabs",
+      "sheet": "details",
+      "rect": [
+        346,
+        650,
+        252,
+        235
+      ]
+    },
+    {
+      "id": "rubble",
+      "sheet": "details",
+      "rect": [
+        617,
+        700,
+        340,
+        200
+      ]
+    },
+    {
+      "id": "banner",
+      "sheet": "details",
+      "rect": [
+        990,
+        612,
+        225,
+        315
+      ]
+    },
+    {
+      "id": "ladder",
+      "sheet": "details",
+      "rect": [
+        100,
+        900,
+        115,
+        350
+      ]
+    },
+    {
+      "id": "bridge",
+      "sheet": "details",
+      "rect": [
+        295,
+        1010,
+        350,
+        195
+      ]
+    },
+    {
+      "id": "memorial",
+      "sheet": "details",
+      "rect": [
+        698,
+        900,
+        185,
+        340
+      ]
+    },
+    {
+      "id": "lantern",
+      "sheet": "details",
+      "rect": [
+        1025,
+        910,
+        160,
+        340
+      ]
+    },
+    {
+      "id": "fist-head",
+      "sheet": "undead",
+      "rect": [
+        102,
+        29,
+        224,
+        277
+      ]
+    },
+    {
+      "id": "axe-head",
+      "sheet": "undead",
+      "rect": [
+        414,
+        17,
+        240,
+        293
+      ]
+    },
+    {
+      "id": "bow-head",
+      "sheet": "undead",
+      "rect": [
+        758,
+        32,
+        284,
+        278
+      ]
+    },
+    {
+      "id": "fist-torso",
+      "sheet": "undead",
+      "rect": [
+        82,
+        310,
+        227,
+        376
+      ]
+    },
+    {
+      "id": "axe-torso",
+      "sheet": "undead",
+      "rect": [
+        413,
+        310,
+        250,
+        378
+      ]
+    },
+    {
+      "id": "bow-torso",
+      "sheet": "undead",
+      "rect": [
+        770,
+        310,
+        276,
+        378
+      ]
+    },
+    {
+      "id": "undead-arm",
+      "sheet": "undead",
+      "rect": [
+        129,
+        691,
+        120,
+        353
+      ]
+    },
+    {
+      "id": "undead-leg",
+      "sheet": "undead",
+      "rect": [
+        460,
+        691,
+        171,
+        343
+      ]
+    },
+    {
+      "id": "cape-cloth",
+      "sheet": "undead",
+      "rect": [
+        759,
+        695,
+        267,
+        353
+      ]
+    },
+    {
+      "id": "cleaver",
+      "sheet": "undead",
+      "rect": [
+        150,
+        1058,
+        134,
+        373
+      ]
+    },
+    {
+      "id": "bow",
+      "sheet": "undead",
+      "rect": [
+        495,
+        1050,
+        104,
+        377
+      ]
+    },
+    {
+      "id": "arrow",
+      "sheet": "undead",
+      "rect": [
+        719,
+        1205,
+        343,
+        55
+      ]
+    }
+  ]
+}

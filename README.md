@@ -4,6 +4,10 @@ A keyboard-only, side-scrolling exploration game. Chapter I: **The Forsaken Grav
 
 The full graveyard includes traversal, relics, rest points and nine undead encounters. The traveler can walk, sprint, double jump, dodge and perform a two-stroke sword combo, with a simulated cloth cape. Unarmed, cleaver and bow enemies stalk the route; the Gatekeeper boss remains a later stage.
 
+## Unity / C# migration
+
+The first Unity project is in **`unity/AshenVigil`**. See [Unity setup and verification](unity/README.md) for Editor installation, opening the scene and building for the browser. Its C# simulation passes nine standalone checks, including the eight-area route with encounters disabled. Unity rendering, Editor compilation and Web builds still need validation in the installed Editor. The existing browser prototype below remains available independently.
+
 ## Run
 
 Requires Node.js 20 or newer. No dependencies or installation required.
