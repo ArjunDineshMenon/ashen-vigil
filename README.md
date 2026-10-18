@@ -6,7 +6,7 @@ The full graveyard includes traversal, relics, rest points and nine undead encou
 
 ## Unity / C# migration
 
-The first Unity project is in **`unity/AshenVigil`**. See [Unity setup and verification](unity/README.md) for Editor installation, opening the scene and building for the browser. Its C# simulation passes nine standalone checks, including the eight-area route with encounters disabled. Unity rendering, Editor compilation and Web builds still need validation in the installed Editor. The existing browser prototype below remains available independently.
+The Unity project is in **`unity/AshenVigil`**. It now has solid 3D armored characters in the side-view world, 22 undead encounters, running pursuit and a purple perfect-dodge effect with brief slow motion. See [Unity setup and verification](unity/README.md) for opening the scene and building the Windows app. Its C# simulation passes 16 checks, including the eight-area route with encounters disabled. The existing browser prototype below remains available independently; the new character upgrade is in Unity.
 
 ## Run
 

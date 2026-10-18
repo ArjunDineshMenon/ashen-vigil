@@ -1,0 +1,77 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using AshenVigil.Core;
+
+namespace AshenVigil.Unity.Editor
+{
+    // Native Unity camera renders for visual review, using the production meshes and renderer.
+    public static class CharacterReview
+    {
+        public static string Argument(string key,string fallback)
+        {var a=Environment.GetCommandLineArgs();for(int i=0;i<a.Length-1;i++)if(a[i]==key)return a[i+1];return fallback;}
+        public static void Capture()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            string output=Path.GetFullPath(Argument("-vigilCapture","../../artifacts/knight-upgrade"));Directory.CreateDirectory(output);
+            var root=new GameObject("Character review");var art=new ArtLibrary();var geometry=new CharacterGeometry();
+            var data=JsonUtility.FromJson<WorldData>(Resources.Load<TextAsset>("World/graveyard").text);
+            var game=new GameSimulation(data);game.State.inventory.Add("rusted-sword");game.State.equipped.sword="rusted-sword";
+            var knight=new Actor3D(root.transform,geometry,art,"Steel knight");
+            var enemy=new Actor3D(root.transform,geometry,art,"Grave cleaver","axe");
+            var cam=new GameObject("Review camera").AddComponent<Camera>();cam.orthographic=true;cam.orthographicSize=.70f;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.055f,.065f,.08f);cam.nearClipPlane=.01f;cam.farClipPlane=100;
+            game.Player.x=-18;game.Player.y=-game.Player.h;
+            for(int i=0;i<70;i++)game.Cape.Update(1f/120,i/120f,game.Player,BodyPose.Traveler(game.Player,0).CapeAnchor(game.Player),game.Solids);
+            var z=game.Combat.Enemies.Find(e=>e.type=="axe");z.x=110;z.y=-z.h;z.memory=1;
+            for(int i=0;i<20;i++){knight.Traveler(game);enemy.Zombie(z,game);}
+            cam.transform.position=new Vector3(.60f,.43f,-6);
+            Write(cam,Path.Combine(output,"knight-and-cleaver.png"),1600,1100);
+            UnityEngine.Object.DestroyImmediate(root);UnityEngine.Object.DestroyImmediate(cam.gameObject);
+
+            root=new GameObject("Graveyard review");var world=new WorldView(root.transform,art,game);knight=new Actor3D(root.transform,geometry,art,"Knight");
+            var actors=new System.Collections.Generic.List<Actor3D>();foreach(var e in game.Combat.Enemies)actors.Add(new Actor3D(root.transform,geometry,art,e.id,e.type));
+            cam=new GameObject("Game review camera").AddComponent<Camera>();cam.orthographic=true;cam.orthographicSize=2.8f;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.025f,.04f,.055f);cam.nearClipPlane=.01f;cam.farClipPlane=100;
+            float[] positions={300,2430,7080};string[] names={"spawn","watchman","grounds"};
+            for(int i=0;i<positions.Length;i++)
+            {
+                game.Combat.Reset();game.Player=new Body{x=positions[i]};
+                var support=Array.Find(data.platforms,s=>positions[i]>=s.x&&positions[i]<s.x+s.w&&s.y==640);
+                game.Player.y=support.Height(game.Player.Center)-game.Player.h;game.Cape=new ClothSimulation();
+                for(int f=0;f<70;f++)game.Cape.Update(1f/120,f/120f,game.Player,BodyPose.Traveler(game.Player,0).CapeAnchor(game.Player),game.Solids);
+                float cx=game.Player.Center+110,cy=game.Player.y-80;
+                world.Update(cx,cy,2.8f*200*1366/768f,1,false);
+                for(int frame=0;frame<20;frame++){knight.Traveler(game);for(int k=0;k<actors.Count;k++)actors[k].Zombie(game.Combat.Enemies[k],game);}
+                cam.transform.position=new Vector3(cx*.01f,-cy*.01f,-10);
+                Write(cam,Path.Combine(output,names[i]+".png"),1366,768);
+                if(i==1)
+                {
+                    game.Begin("dodge");game.Player.action.time=.05f;game.Combat.Receive("review",20,1);knight.Traveler(game);
+                    Write(cam,Path.Combine(output,"perfect-dodge.png"),1366,768);
+                }
+            }
+            game.Combat.Reset();game.Player=new Body{x=2430,invulnerable=30};
+            var walkingSurface=Array.Find(data.platforms,s=>s.id=="watchman-ground");
+            game.Player.y=walkingSurface.Height(game.Player.Center)-game.Player.h;game.Cape=new ClothSimulation();
+            for(int frame=0;frame<180;frame++)
+            {
+                game.Update(1f/60,new Controls{right=frame<35,left=frame>=35&&frame<65,sprint=frame<65,
+                    jump=frame==30||frame==44,attack=frame==90,dash=frame==140});game.Events.Clear();
+                float cx=game.Player.Center+110,cy=game.Player.y-80;
+                world.Update(cx,cy,2.8f*200*1366/768f,game.Time,false);knight.Traveler(game);
+                for(int k=0;k<actors.Count;k++)actors[k].Zombie(game.Combat.Enemies[k],game);
+                cam.transform.position=new Vector3(cx*.01f,-cy*.01f,-10);
+                if(frame==20||frame==46||frame==102||frame==150)Write(cam,Path.Combine(output,"motion-"+frame+".png"),1366,768);
+            }
+            Debug.Log("CHARACTER_REVIEW_COMPLETE: "+output);
+        }
+        static void Write(Camera cam,string path,int width,int height)
+        {
+            var rt=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32);rt.antiAliasing=2;
+            cam.targetTexture=rt;cam.aspect=width/(float)height;cam.Render();RenderTexture.active=rt;
+            var texture=new Texture2D(width,height,TextureFormat.RGB24,false);texture.ReadPixels(new Rect(0,0,width,height),0,0);texture.Apply();
+            File.WriteAllBytes(path,texture.EncodeToPNG());RenderTexture.active=null;cam.targetTexture=null;rt.Release();UnityEngine.Object.DestroyImmediate(rt);UnityEngine.Object.DestroyImmediate(texture);
+        }
+    }
+}
