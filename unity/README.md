@@ -1,10 +1,10 @@
 # Ashen Vigil — Unity / C# migration
 
-This is the first source port into Unity, alongside the working Canvas browser prototype. It is not yet an Editor-validated release or a published Unity browser build.
+This is the first source port into Unity, alongside the working Canvas browser prototype. The project includes a Windows desktop build command. Each executable is generated on the user's machine from its installed Unity Editor.
 
 ## Open the project
 
-1. In Unity Hub, install **Unity 6.3 LTS** with **WebGL Build Support**. Hub and the Editor are separate installations. A newer 6.3 LTS patch can upgrade the project from its recorded `6000.3.0f1` version.
+1. In Unity Hub, install **Unity 6.3 LTS** with **Windows Build Support (Mono)** for the desktop app. Add **WebGL Build Support** only if you also want a browser build. Hub and the Editor are separate installations.
 2. In Hub, select **Projects → Add → Add project from disk** and select `unity/AshenVigil`. Do not create a new template project over this directory.
 3. Open it with the installed Editor and let the first asset import finish.
 4. Select **Ashen Vigil → Open Graveyard** from the Editor's top menu. First import creates `Assets/Scenes/ForsakenGraveyard.unity` and adds it to build settings. Open this scene before playing; the runtime creates its camera and game objects.
@@ -29,7 +29,7 @@ Controls: A/D or arrows move; Shift sprints; Space jumps; S+Space drops through 
 
 `Assets/Scripts/Presentation` constructs the world at runtime; it is not yet a prefab-based level-authoring workflow. Resources load synchronously on startup. The visuals are a first Unity adaptation, not a claim of parity with the Canvas renderer: foot animation, fire, prop interactions, sound and UI still need in-motion review. Browser fall damage has not yet been ported. Low currently reduces fog, smoke, embers and anti-aliasing, not rendering resolution. Unity download size and sustained laptop frame rate are unmeasured.
 
-The Editor still needs to compile the Unity-facing scripts and shader, import textures, open the scene, and run a full playtest. There is no successful Unity Web build yet. The Gatekeeper encounter and remaining bosses are still future work.
+Unity 6.3.26f1 imported the project and compiled the runtime and Editor C# assemblies. It produced a Windows player that launches and remains responsive. The visuals, menu and movement still need a hands-on playtest; frame rate is unmeasured. The Gatekeeper encounter and remaining bosses are still future work.
 
 ## Browser build
 
@@ -42,6 +42,10 @@ node scripts/serve-unity.mjs
 ```
 
 Then open `http://127.0.0.1:4174/`. The original JavaScript prototype uses port 4173. The Unity server intentionally refuses to start until a Unity build exists. Builds, Library and other generated caches are ignored by Git.
+
+## Windows app
+
+Open the graveyard scene, then select **Ashen Vigil → Build Windows App**. If Unity first switches the active platform to Windows 64-bit, wait for it to finish and run the menu command again. The build appears at `AshenVigil/Builds/Windows/AshenVigil.exe`; keep the surrounding `AshenVigil_Data` folder beside the executable when moving or sharing the app. Double-click the executable to play. This creates a portable Windows app folder, not an installer. Install **Windows Build Support (Mono)** for the Editor in Hub if Unity reports that the module is missing.
 
 ## Regenerating inputs and checking code
 
@@ -57,10 +61,10 @@ npm run check
 
 The art command needs Pillow and converts the existing runtime artwork into PNGs supported by Unity's native importer. Original generated source images remain in the repository. The export is one-way: edit `src/world.js` and re-export, or deliberately move level authoring into Unity before making independent edits to the generated JSON.
 
-Verified on Windows before Editor installation:
+Verified on Windows:
 
 - **9 C# core checks pass**, compiled with the installed .NET Framework compiler: data integrity; walk/sprint/brake/surface contact; jumps/air dash; one-attack perfect dodge; resting/checkpoint save round-trip; sword timing/combo; bounded cape; spawn-to-seal traversal; optional sword/recovery route. Traversal disables enemies to isolate map reachability.
 - **55 original browser tests pass**, plus JavaScript syntax checks.
-- These results do not validate UnityEngine integration, shader output, GPU performance or Web builds.
+- These checks do not measure GPU performance or verify a Web build.
 
-Unity generates additional ProjectSettings and importer metadata on first import. Commit those after reviewing a successful Editor import so the tested configuration is reproducible.
+Unity generated the scene, project settings, package lock and importer metadata on first import; they are included with the project so its Editor configuration is reproducible. Desktop build output stays local under `AshenVigil/Builds/Windows`.

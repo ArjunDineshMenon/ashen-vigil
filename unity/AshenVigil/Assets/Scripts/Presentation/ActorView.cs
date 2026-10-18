@@ -64,9 +64,11 @@ namespace AshenVigil.Unity
             var shadow=Piece("shadow","fog",p.Center,p.Feet,40,8,0,1,p.grounded?.7f:.15f,-8);shadow.color=new Color(0,0,0,p.grounded?.7f:.15f);
             if(game.Cape.Nodes!=null)for(int i=0;i<8;i++)
             {
-                var a=game.Cape.Nodes[i];var b=game.Cape.Nodes[i+1];float length=Maths.Distance(b.x-a.x,b.y-a.y),angle=Mathf.Atan2(b.y-a.y,b.x-a.x)-Mathf.PI/2;
-                var r=Piece("cape"+i,"cape-cloth",(a.x+b.x)/2,(a.y+b.y)/2,9+i*1.4f,length+.8f,angle,1,1,-5);
-                r.sprite=art.Slice("cape-cloth",i,8);ArtLibrary.Place(r,(a.x+b.x)/2,(a.y+b.y)/2,9+i*1.4f,length+.8f,angle);
+                var capeStart=game.Cape.Nodes[i];var capeEnd=game.Cape.Nodes[i+1];
+                float length=Maths.Distance(capeEnd.x-capeStart.x,capeEnd.y-capeStart.y);
+                float capeAngle=Mathf.Atan2(capeEnd.y-capeStart.y,capeEnd.x-capeStart.x)-Mathf.PI/2;
+                var r=Piece("cape"+i,"cape-cloth",(capeStart.x+capeEnd.x)/2,(capeStart.y+capeEnd.y)/2,9+i*1.4f,length+.8f,capeAngle,1,1,-5);
+                r.sprite=art.Slice("cape-cloth",i,8);ArtLibrary.Place(r,(capeStart.x+capeEnd.x)/2,(capeStart.y+capeEnd.y)/2,9+i*1.4f,length+.8f,capeAngle);
             }
             Legs(p,pose,game,false);
             Local(p,pose,"torso","torso",pose.Torso(new Point(0,-5)),28,30,pose.lean,3);
