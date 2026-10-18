@@ -38,7 +38,7 @@ static class CoreChecks
         try
         {
             world=new JavaScriptSerializer{MaxJsonLength=1000000}.Deserialize<WorldData>(File.ReadAllText(args[0]));
-            Check("world data",()=>{Assert(world.regions.Length==8&&world.platforms.Length==48&&world.objects.Length==63&&world.encounters.Length==9,"Missing exported content");});
+            Check("world data",()=>{Assert(world.regions.Length==8&&world.platforms.Length==48&&world.objects.Length==63&&world.encounters.Length==22,"Missing exported content");});
             Check("walk, sprint, brake, slope contact",()=>{
                 var g=Fresh();Tick(g,50,new Controls{right=true});Assert(Math.Abs(g.Player.vx-165)<1,"Walk speed");
                 Tick(g,30,new Controls{right=true,sprint=true});Assert(Math.Abs(g.Player.vx-445)<1,"Sprint speed");
@@ -73,7 +73,7 @@ static class CoreChecks
             });
             Check("cape constraints remain finite during movement",()=>{
                 var g=Fresh();Tick(g,120,new Controls{right=true,sprint=true});Tick(g,40,new Controls{left=true});
-                for(int i=1;i<g.Cape.Nodes.Length;i++){var a=g.Cape.Nodes[i-1];var b=g.Cape.Nodes[i];float d=Maths.Distance(a.x-b.x,a.y-b.y);Assert(!float.IsNaN(d)&&d<=5.21f,"Cape stretch");}
+                for(int i=1;i<g.Cape.Nodes.Length;i++){var a=g.Cape.Nodes[i-1];var b=g.Cape.Nodes[i];float d=Maths.Distance(a.x-b.x,a.y-b.y);Assert(!float.IsNaN(d)&&d<=5.21f*g.Player.h/54,"Cape stretch");}
             });
             Check("spawn to seal traversal with encounters disabled",()=>{
                 var g=Fresh();g.Combat.Enemies.Clear();Go(g,590,640);Interact(g,"spawn-flame");Go(g,2235,640);Interact(g,"watchman-chest");
@@ -85,7 +85,63 @@ static class CoreChecks
             });
             Check("optional sword and lower recovery route",()=>{
                 var g=Fresh();g.Combat.Enemies.Clear();Route(g,new float[,]{{2950,640},{3240,620},{3380,430},{3670,295},{4250,180}});Interact(g,"pilgrim-sword-chest");Assert(g.State.inventory.Contains("pilgrim-sword"),"Optional sword");
-                g.Player=new Body{x=4180,y=850-54};Route(g,new float[,]{{5390,850},{5590,750},{5830,640}});Assert(g.State.deaths==0,"Recovery exit");
+                g.Player=new Body{x=4180};g.Player.y=850-g.Player.h;Route(g,new float[,]{{5390,850},{5590,750},{5830,640}});Assert(g.State.deaths==0,"Recovery exit");
+            });
+            Check("walk across terrain joins in both directions without stopping",()=>{
+                foreach(float seam in new[]{1550f,2750f,6000f,13800f})foreach(int dir in new[]{-1,1})
+                {
+                    var g=Fresh();g.Combat.Enemies.Clear();g.Player.x=seam-dir*75;
+                    var s=Array.Find(world.platforms,v=>g.Player.Center>=v.x&&g.Player.Center<v.x+v.w&&v.y==(seam==13800?1460:640));
+                    g.Player.y=s.Height(g.Player.Center)-g.Player.h;
+                    Tick(g,100,new Controls{right=dir>0,left=dir<0});
+                    Assert((g.Player.Center-seam)*dir>100,"Caught at terrain seam "+seam+" direction "+dir);
+                }
+            });
+            Check("inscriptions never stop movement or open a blocking read event",()=>{
+                var g=Fresh();g.Player.x=800;var s=Array.Find(world.platforms,v=>v.id=="spawn-ground");g.Player.y=s.Height(g.Player.Center)-g.Player.h;
+                Tick(g,15,new Controls{right=true});g.Events.Clear();Interact(g,"spawn-inscription");
+                Assert(g.Events.Exists(e=>e.type=="inscription")&&!g.Events.Exists(e=>e.type=="read")&&g.Player.action==null,"Blocking inscription");
+                float start=g.Player.x;Tick(g,60,new Controls{right=true});Assert(g.Player.x>start+150,"Inscription stopped movement");
+            });
+            Check("perfect dodge slows simulation briefly in real time",()=>{
+                var g=Fresh();g.Begin("dodge");g.Player.action.time=.05f;g.Combat.Receive("weave",20,1);float before=g.Time;
+                g.Update(.05f,new Controls());Assert(g.Time-before<.025f&&g.SimulationRate<1,"Focus did not slow time");
+                Tick(g,20,new Controls());Assert(g.FocusRemaining==0&&g.SimulationRate==1&&g.Player.invulnerable==0,"Focus did not expire");
+                g.PerfectFocus();g.Respawn(false);Assert(g.FocusRemaining==0,"Respawn retained slow motion");
+            });
+            Check("runners pursue, remember and respect sanctuaries",()=>{
+                var g=Fresh();var z=g.Combat.Enemies[0];g.Combat.Enemies.RemoveAll(e=>e!=z);
+                g.Player.x=2880;g.Player.y=640-g.Player.h;g.Player.invulnerable=10;
+                float start=z.x;Tick(g,40,new Controls());Assert(z.x>start+90&&z.memory>0,"Enemy did not run and acquire player");
+                g.Player.x=4200;g.Player.y=510-g.Player.h;g.Update(1f/60,new Controls());Assert(z.memory>0,"Enemy forgot instantly");
+                g.Player.x=2100;g.Player.y=640-g.Player.h;g.Update(1f/60,new Controls());Assert(z.attack==null&&z.memory==0,"Sanctuary did not disengage");
+            });
+            Check("enemy attacks track preparation but commit before contact",()=>{
+                var g=Fresh();var z=g.Combat.Enemies[0];g.Combat.Enemies.RemoveAll(e=>e!=z);
+                g.Solids.Clear();g.Solids.Add(new Surface{x=4800,y=640,w=700,h=500});
+                z.x=z.home=5000;z.y=640-z.h;z.facing=1;
+                g.Player.x=4940;g.Player.y=640-g.Player.h;g.Player.invulnerable=10;
+                var move=Array.Find(world.moves,m=>m.id=="cleave");
+                z.attack=new EnemyAttack{id="commit",move=move,time=.1f,facing=1};
+                Tick(g,1,new Controls());Assert(z.attack.facing==-1,"Preparation failed to track behind");
+                z.attack.time=move.windup-.10f;g.Player.x=5110;
+                Tick(g,1,new Controls());Assert(z.attack.facing==-1,"Attack turned during its committed telegraph");
+            });
+            Check("runner clears a reachable gap and lands on the higher ledge",()=>{
+                var g=Fresh();var z=g.Combat.Enemies[0];g.Combat.Enemies.RemoveAll(e=>e!=z);
+                g.Solids.Clear();g.Solids.Add(new Surface{x=4900,y=640,w=200,h=500});g.Solids.Add(new Surface{x=5180,y=600,w=300,h=500});
+                z.x=z.home=5040;z.y=640-z.h;z.grounded=true;
+                g.Player.x=5330;g.Player.y=600-g.Player.h;g.Player.invulnerable=10;
+                bool airborne=false,landed=false;
+                for(int f=0;f<110;f++){Tick(g,1,new Controls());airborne|=!z.grounded;landed|=z.Center>5180&&z.grounded&&Math.Abs(z.Feet-600)<1;}
+                Assert(airborne&&landed&&!z.dead,"Runner failed reachable ledge pursuit");
+            });
+            Check("runner stops at an unreachable drop",()=>{
+                var g=Fresh();var z=g.Combat.Enemies[0];g.Combat.Enemies.RemoveAll(e=>e!=z);
+                g.Solids.Clear();g.Solids.Add(new Surface{x=4900,y=640,w=200,h=500});g.Solids.Add(new Surface{x=5650,y=640,w=400,h=500});
+                z.x=z.home=5020;z.y=640-z.h;z.grounded=true;
+                g.Player.x=5750;g.Player.y=640-g.Player.h;g.Player.invulnerable=10;
+                Tick(g,120,new Controls());Assert(z.Center<5100&&z.grounded,"Runner fell into unreachable gap");
             });
             Console.WriteLine(passed+" C# core checks passed. Unity rendering and Web builds require the Editor.");return 0;
         }

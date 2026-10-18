@@ -90,7 +90,7 @@ namespace AshenVigil.Core
     }
     public class Body
     {
-        public float x,y,w=26,h=54,vx,vy,coyote,buffer,dash,dashCooldown,drop,actionCooldown,invulnerable,knockback,phase,lean,land;
+        public float x,y,w=32,h=74,vx,vy,coyote,buffer,dash,dashCooldown,drop,actionCooldown,invulnerable,knockback,phase,lean,land;
         public int facing=1,jumps;
         public bool grounded=true,climbing,airDashed;
         public ActionState action;

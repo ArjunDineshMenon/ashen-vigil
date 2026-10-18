@@ -11,7 +11,8 @@ namespace AshenVigil.Core
         public Point World(Body p,Point local)
         {
             if(roll!=0){local.y+=20;local=Rotate(local,roll);local.y-=20;}
-            return new Point(p.Center+local.x*facing,p.Feet+local.y);
+            float size=p.h/54;
+            return new Point(p.Center+local.x*facing*size,p.Feet+local.y*size);
         }
         public Point Torso(Point local)
         {var q=Rotate(local,lean);return new Point(hip.x+q.x,hip.y+q.y);}

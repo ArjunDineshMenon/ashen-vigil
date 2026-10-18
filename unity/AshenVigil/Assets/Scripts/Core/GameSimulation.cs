@@ -15,6 +15,11 @@ namespace AshenVigil.Core
         public readonly CombatSystem Combat;
         public ClothSimulation Cape=new ClothSimulation();
         public float Time;
+        // Real-time duration: slowing the simulation must not extend itself indefinitely.
+        public float FocusRemaining;
+        public float SimulationRate {get{return FocusRemaining>0?.35f:1;}}
+        public void PerfectFocus(){FocusRemaining=.18f;}
+        public void EndFocus(){FocusRemaining=0;}
         public WorldObject Near;
         public Region Region;
         double accumulator;
@@ -53,7 +58,9 @@ namespace AshenVigil.Core
             var cp=Array.Find(World.objects,o=>o.id==State.checkpoint);
             float x=cp==null?World.spawn.x:cp.x;
             var support=Array.Find(World.platforms,s=>s.id==(cp==null?"spawn-ground":cp.terrainId));
-            return new Body{x=x,y=(support!=null?support.Height(x+13):(cp==null?640:cp.y))-54};
+            var body=new Body{x=x};
+            body.y=(support!=null?support.Height(body.Center):(cp==null?640:cp.y))-body.h;
+            return body;
         }
         public void Emit(string type,string text=null,string title=null){Events.Add(new GameEvent(type,text,title));}
         public void Begin(string kind,int combo=0)
@@ -67,7 +74,10 @@ namespace AshenVigil.Core
             if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return;
             pending.jump|=input.jump;pending.jumpRelease|=input.jumpRelease;pending.dash|=input.dash;
             pending.attack|=input.attack;pending.interact|=input.interact;pending.heal|=input.heal;
-            accumulator+=Math.Min(dt,.1f);
+            float elapsed=Math.Min(dt,.1f);
+            float slow=Math.Min(elapsed,FocusRemaining);
+            accumulator+=slow*.35f+(elapsed-slow);
+            FocusRemaining=Math.Max(0,FocusRemaining-elapsed);
             const double tick=1.0/120;
             while(accumulator+1e-10>=tick)
             {
@@ -186,7 +196,16 @@ namespace AshenVigil.Core
             foreach(var s in Solids)
             {
                 if(s.oneWay||p.x+p.w<=s.x||p.x>=s.x+s.w)continue;
-                if(p.y<s.y+s.h&&p.Feet>s.Height(p.Center)+.05f)
+                float top=s.Height(p.Center);
+                // The leading edge overlaps a neighbouring bank before the centre reaches it.
+                // Treat small walkable seams as steps, while retaining real walls and steep faces.
+                if(follow&&p.Feet>top&&p.Feet-top<=8&&Math.Abs(s.Slope(p.Center))<=Maths.Walkable)
+                {
+                    bool blocked=Solids.Exists(other=>other!=s&&!other.oneWay&&p.x+p.w>other.x&&p.x<other.x+other.w&&
+                        top-p.h<other.y+other.h&&oldY>=other.y+other.h-.1f);
+                    if(!blocked)p.y=top-p.h;
+                }
+                if(p.y<s.y+s.h&&p.Feet>top+.05f)
                 {
                     if(s.surface!=null&&s.surface.Length>0)
                         p.x=oldX+p.w<=s.x?s.x-p.w:oldX>=s.x+s.w?s.x+s.w:oldX;
@@ -217,7 +236,7 @@ namespace AshenVigil.Core
                 if(Player.action!=null||!Player.grounded)return;
                 Player.facing=o.x>=Player.Center?1:-1;Begin("rest");Player.action.name=o.name;Player.vx=0;State.checkpoint=o.id;
             }
-            if(o.type=="inscription")Emit("read",o.text,o.title);
+            if(o.type=="inscription")Emit("inscription",o.text,o.title);
             if(o.type=="chest"&&!State.opened.Contains(o.id))
             {
                 State.opened.Add(o.id);
@@ -251,7 +270,7 @@ namespace AshenVigil.Core
         public void Damage(int amount)
         {
             if(Player.invulnerable>0)return;
-            Player.action=null;State.health=Math.Max(0,State.health-amount);Player.invulnerable=.8f;Emit("hurt");
+            Player.action=null;Player.weave=0;Player.weaveAttack=null;EndFocus();State.health=Math.Max(0,State.health-amount);Player.invulnerable=.8f;Emit("hurt");
             if(State.health<=0)Respawn(true);
         }
         public void Heal()
@@ -261,7 +280,7 @@ namespace AshenVigil.Core
         }
         public void Respawn(bool died)
         {
-            State.health=100;if(died)State.deaths++;Player=MakePlayer();Combat.Reset();Cape=new ClothSimulation();Near=null;pending=new Controls();Emit("save");Emit("respawn");
+            State.health=100;if(died)State.deaths++;Player=MakePlayer();Combat.Reset();Cape=new ClothSimulation();Near=null;pending=new Controls();EndFocus();Emit("save");Emit("respawn");
         }
     }
 }
