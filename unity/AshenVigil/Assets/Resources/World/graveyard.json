@@ -1510,39 +1510,39 @@
   "moves": [
     {
       "id": "jab",
-      "windup": 0.42,
-      "active": 0.14,
-      "recovery": 0.46,
-      "reach": 58,
-      "damage": 16,
-      "lunge": 115
-    },
-    {
-      "id": "lunge",
-      "windup": 0.62,
-      "active": 0.2,
-      "recovery": 0.64,
-      "reach": 66,
-      "damage": 23,
-      "lunge": 290
-    },
-    {
-      "id": "cleave",
-      "windup": 0.78,
-      "active": 0.2,
-      "recovery": 0.76,
-      "reach": 96,
-      "damage": 32,
+      "windup": 0.5,
+      "active": 0.18,
+      "recovery": 0.35,
+      "reach": 64,
+      "damage": 8,
       "lunge": 95
     },
     {
+      "id": "lunge",
+      "windup": 0.64,
+      "active": 0.23,
+      "recovery": 0.75,
+      "reach": 76,
+      "damage": 8,
+      "lunge": 190
+    },
+    {
+      "id": "cleave",
+      "windup": 1.18,
+      "active": 0.28,
+      "recovery": 0.95,
+      "reach": 108,
+      "damage": 25,
+      "lunge": 65
+    },
+    {
       "id": "sweep",
-      "windup": 0.58,
-      "active": 0.22,
-      "recovery": 0.66,
-      "reach": 98,
-      "damage": 26,
-      "lunge": 135
+      "windup": 0.96,
+      "active": 0.3,
+      "recovery": 1.1,
+      "reach": 112,
+      "damage": 25,
+      "lunge": 85
     },
     {
       "id": "shot",
@@ -1561,6 +1561,15 @@
       "reach": 54,
       "damage": 15,
       "lunge": 110
+    },
+    {
+      "id": "backhand",
+      "windup": 0.38,
+      "active": 0.2,
+      "recovery": 0.38,
+      "reach": 68,
+      "damage": 8,
+      "lunge": 80
     }
   ]
 }

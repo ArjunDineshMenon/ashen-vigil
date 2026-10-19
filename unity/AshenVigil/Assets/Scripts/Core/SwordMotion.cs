@@ -5,29 +5,36 @@ namespace AshenVigil.Core
     public sealed class SwordMove
     {
         public readonly string id;
-        public readonly float windup,active,recovery,from,ready,to,reach,damage,drive;
-        public SwordMove(string id,float windup,float active,float recovery,float from,float ready,float to,float reach,float damage,float drive)
-        {this.id=id;this.windup=windup;this.active=active;this.recovery=recovery;this.from=from;this.ready=ready;this.to=to;this.reach=reach;this.damage=damage;this.drive=drive;}
+        public readonly float windup,active,recovery,from,ready,to,reach,damage,drive,height,crouch,twist;
+        public SwordMove(string id,float windup,float active,float recovery,float from,float ready,float to,float reach,float damage,float drive,float height=.60f,float crouch=0,float twist=20)
+        {this.id=id;this.windup=windup;this.active=active;this.recovery=recovery;this.from=from;this.ready=ready;this.to=to;this.reach=reach;this.damage=damage;this.drive=drive;this.height=height;this.crouch=crouch;this.twist=twist;}
         public float Duration {get{return windup+active+recovery;}}
     }
     // Presentation and collision share one authored blade path and timing definition.
     public static class SwordMotion
     {
         public static readonly SwordMove[] Moves={
-            new SwordMove("diagonal",.17f,.14f,.23f,.45f,-2.0f,1.05f,84,1,100),
-            new SwordMove("return",.14f,.15f,.20f,1.05f,1.4f,-1.5f,84,1.12f,85),
-            new SwordMove("turning-cut",.24f,.18f,.30f,-1.5f,-2.5f,1.55f,96,1.45f,150),
-            new SwordMove("overhead",.30f,.17f,.36f,.45f,-1.85f,1.4f,94,1.5f,90),
-            new SwordMove("low-sweep",.20f,.15f,.26f,.45f,-.5f,.9f,92,1.1f,120),
-            new SwordMove("air-cut",.14f,.18f,.23f,.45f,-1.9f,1.3f,86,1.1f,0)
+            new SwordMove("cross-cut",.17f,.14f,.23f,.45f,-.75f,.55f,84,1,100,.60f,.02f,24),
+            new SwordMove("return-cut",.16f,.16f,.20f,.45f,.65f,-.65f,88,1.12f,85,.57f,.03f,-26),
+            new SwordMove("driving-cleave",.25f,.19f,.34f,.45f,-1.0f,.85f,98,1.45f,150,.60f,.06f,42),
+            new SwordMove("rising-guard",.23f,.19f,.24f,.45f,-.30f,-2.4f,100,1.05f,45,.76f,0,-20),
+            new SwordMove("ankle-cut",.22f,.17f,.25f,.45f,-.20f,.28f,91,1,80,.28f,.17f,24),
+            new SwordMove("air-cut",.14f,.18f,.23f,.45f,-1.9f,1.3f,86,1.1f,0),
+            new SwordMove("sky-return",.19f,.18f,.25f,.45f,-2.5f,-.48f,106,1.15f,30,.79f,0,28),
+            new SwordMove("sky-piercer",.29f,.21f,.38f,.45f,-2.05f,-1.05f,119,1.5f,40,.81f,0,-32),
+            new SwordMove("shin-return",.18f,.18f,.24f,.45f,.35f,-.24f,96,1.1f,65,.29f,.18f,-28),
+            new SwordMove("reaping-sweep",.28f,.23f,.36f,.45f,-.28f,.44f,104,1.4f,110,.27f,.20f,40)
         };
+        static readonly int[][] Chains={new[]{0,1,2},new[]{3,6,7},new[]{4,8,9},new[]{5}};
+        public static int ChainMove(int family,int combo){var chain=Chains[Math.Max(0,Math.Min(3,family))];return chain[Math.Max(0,Math.Min(chain.Length-1,combo))];}
+        public static bool CanChain(ActionState a){return a.combo<Chains[Math.Max(0,Math.Min(3,a.family))].Length-1;}
         public static SwordMove Get(ActionState a){return Moves[Math.Max(0,Math.Min(Moves.Length-1,a.move))];}
         public static float Ease(float t){t=Maths.Clamp(t,0,1);return t*t*t*(t*(t*6-15)+10);}
         public static bool Active(ActionState a){if(a==null||a.kind!="swing")return false;var m=Get(a);return a.time>=m.windup&&a.time<m.windup+m.active;}
         public static float Angle(ActionState a)
         {
             var m=Get(a);float t=a.time;
-            if(t<m.windup)return Maths.Lerp(m.from,m.ready,Ease(t/m.windup));
+            if(t<m.windup)return Maths.Lerp(a.entryAngle,m.ready,Ease(t/m.windup));
             if(t<m.windup+m.active)return Maths.Lerp(m.ready,m.to,Ease((t-m.windup)/m.active));
             return Maths.Lerp(m.to,.45f,Ease((t-m.windup-m.active)/m.recovery));
         }
@@ -38,6 +45,6 @@ namespace AshenVigil.Core
             if(a.time<m.windup+m.active)return Maths.Lerp(-.55f,1,Ease((a.time-m.windup)/m.active));
             return 1-Ease((a.time-m.windup-m.active)/m.recovery);
         }
-        public static float OriginHeight(Body p){return p.h*(p.action!=null&&p.action.move==4?.36f:.60f);}
+        public static float OriginHeight(Body p){return p.h*(p.action!=null&&p.action.kind=="swing"?Get(p.action).height:.60f);}
     }
 }

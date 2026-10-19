@@ -68,7 +68,7 @@ namespace AshenVigil.Core
     [Serializable] public class Equipment { public string sword,armor; }
     [Serializable] public class SaveData
     {
-        public int version=1,health=100,heals,deaths;
+        public int version=1,health=100,heals,deaths,will;
         public string checkpoint;
         public Equipment equipped=new Equipment();
         public List<string> inventory=new List<string>(),opened=new List<string>(),flags=new List<string>(),visited=new List<string>();
@@ -83,8 +83,8 @@ namespace AshenVigil.Core
     public class ActionState
     {
         public string kind,name;
-        public float time;
-        public int facing,combo,move;
+        public float time,entryAngle=.45f;
+        public int facing,combo,move,family;
         public bool queued,struck,restored,perfectUsed;
         public HashSet<string> hits=new HashSet<string>();
     }

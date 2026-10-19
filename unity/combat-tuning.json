@@ -15,10 +15,11 @@
     ["seal-warden", "axe", 17220, 1460]
   ],
   "moves": {
-    "jab": {"windup":0.42,"active":0.14,"recovery":0.46,"reach":58,"damage":16,"lunge":115},
-    "lunge": {"windup":0.62,"active":0.20,"recovery":0.64,"reach":66,"damage":23,"lunge":290},
-    "cleave": {"windup":0.78,"active":0.20,"recovery":0.76,"reach":96,"damage":32,"lunge":95},
-    "sweep": {"windup":0.58,"active":0.22,"recovery":0.66,"reach":98,"damage":26,"lunge":135},
+    "jab": {"windup":0.50,"active":0.18,"recovery":0.35,"reach":64,"damage":8,"lunge":95},
+    "backhand": {"windup":0.38,"active":0.20,"recovery":0.38,"reach":68,"damage":8,"lunge":80},
+    "lunge": {"windup":0.64,"active":0.23,"recovery":0.75,"reach":76,"damage":8,"lunge":190},
+    "cleave": {"windup":1.18,"active":0.28,"recovery":0.95,"reach":108,"damage":25,"lunge":65},
+    "sweep": {"windup":0.96,"active":0.30,"recovery":1.10,"reach":112,"damage":25,"lunge":85},
     "shot": {"windup":0.95,"active":0.05,"recovery":0.85,"reach":760,"damage":22,"lunge":0},
     "shove": {"windup":0.43,"active":0.16,"recovery":0.58,"reach":54,"damage":15,"lunge":110}
   }

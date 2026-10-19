@@ -8,7 +8,7 @@ namespace AshenVigil.Core
         public string id,type;
         public float home,health,maxHealth,cooldown=1,stun,deathTime,memory,lastSeenX,lastSeenY,jumpCooldown;
         public int serial;
-        public bool dead,running;
+        public bool dead,running,willReleased;
         public EnemyAttack attack;
         public ClothNode[] corpse;
     }
@@ -17,7 +17,7 @@ namespace AshenVigil.Core
         public string id;
         public Move move;
         public float time,targetX,targetY;
-        public int facing;
+        public int facing,combo;
         public bool hit,released;
     }
     public class Arrow { public string id; public float x,y,vx,vy,life=3,damage; }
@@ -37,7 +37,8 @@ namespace AshenVigil.Core
                 foreach(var s in game.World.platforms)if(e.x+18>=s.x&&e.x+18<=s.x+s.w)
                 {float h=s.Height(e.x+18),d=Math.Abs(h-e.floor);if(d<best){best=d;top=h;}}
                 float health=e.type=="axe"?155:e.type=="bow"?95:115;
-                Enemies.Add(new Enemy{id=e.id,type=e.type,x=e.x,y=top-82,w=36,h=82,home=e.x,facing=-1,health=health,maxHealth=health});
+                float height=e.type=="axe"?102:94;
+                Enemies.Add(new Enemy{id=e.id,type=e.type,x=e.x,y=top-height,w=38,h=height,home=e.x,facing=-1,health=health,maxHealth=health});
             }
         }
         public bool Sanctuary(Body p)
@@ -48,7 +49,7 @@ namespace AshenVigil.Core
         }
         public string Receive(string id,int damage,int direction)
         {
-            var p=game.Player;
+            var p=game.Player;if(game.Dead)return "blocked";
             if(p.weave>0&&p.weaveAttack==id)return "evaded";
             if(p.invulnerable>0)return "blocked";
             var a=p.action;
@@ -79,9 +80,12 @@ namespace AshenVigil.Core
             if(a.time<m.windup+m.active)return Maths.Lerp(ready,finish,SwordMotion.Ease((a.time-m.windup)/m.active));
             return Maths.Lerp(finish,.6f,SwordMotion.Ease((a.time-m.windup-m.active)/m.recovery));
         }
-        void StartAttack(Enemy z,string id)
+        public static string SequenceMove(string type,int step)
+        {return type=="axe"?(step==0?"cleave":"sweep"):type=="bow"?"shot":step==0?"jab":step==1?"backhand":"lunge";}
+        public static int SequenceLength(string type){return type=="fist"?3:2;}
+        void StartAttack(Enemy z,string id,int combo=0)
         {
-            z.attack=new EnemyAttack{id=z.id+":"+(++z.serial),move=Array.Find(game.World.moves,m=>m.id==id),facing=z.facing,targetX=game.Player.Center,targetY=game.Player.y+32};
+            z.attack=new EnemyAttack{id=z.id+":"+(++z.serial),move=Array.Find(game.World.moves,m=>m.id==id),combo=combo,facing=z.facing,targetX=game.Player.Center,targetY=game.Player.y+32};
             z.running=false;
         }
         void Hurt(Enemy z,int damage,int facing)
@@ -99,13 +103,14 @@ namespace AshenVigil.Core
         public void Update(float dt)
         {
             var p=game.Player;p.weave=Math.Max(0,p.weave-dt);bool safe=Sanctuary(p);var blade=Blade(p);
+            if(game.Dead)return;
             if(blade.HasValue)foreach(var z in Enemies)
                 if(!z.dead&&!p.action.hits.Contains(z.id)&&Hits(blade.Value,z)&&!Wall(blade.Value.x,blade.Value.y,z.Center,z.y+24))
                 {p.action.hits.Add(z.id);Hurt(z,(int)((game.State.equipped.sword=="pilgrim-sword"?48:34)*SwordMotion.Get(p.action).damage),p.action.facing);}
             foreach(var z in Enemies)
             {
-                if(Math.Abs(z.x-p.x)>1400)continue;
                 if(z.dead){Corpse(z,dt);continue;}
+                if(Math.Abs(z.x-p.x)>1400)continue;
                 z.stun=Math.Max(0,z.stun-dt);z.cooldown=Math.Max(0,z.cooldown-dt);z.jumpCooldown=Math.Max(0,z.jumpCooldown-dt);z.running=false;
                 float dx=p.Center-z.Center,dy=p.Feet-z.Feet;
                 bool visible=!safe&&Math.Abs(dx)<900&&Math.Abs(dy)<260&&Math.Abs(p.x-z.home)<1300&&!Wall(z.Center,z.y+28,p.Center,p.y+32);
@@ -117,7 +122,7 @@ namespace AshenVigil.Core
                 {
                     var a=z.attack;var m=a.move;a.time+=dt;
                     // Track during preparation, then commit so a deliberate dodge can beat the attack.
-                    if(visible&&a.time<m.windup-.20f)
+                    if(visible&&a.time<m.windup-(z.type=="axe"?.38f:.20f))
                     {a.targetX=p.Center+Maths.Clamp(p.vx*.16f,-80,80);a.targetY=p.y+32;if(Math.Abs(dx)>12)a.facing=z.facing=Math.Sign(dx);}
                     float active=(a.time-m.windup)/m.active;
                     float desired=a.time>=m.windup&&active<1?m.lunge*a.facing*(float)Math.Sin(Math.PI*Maths.Clamp(active,0,1)):0;
@@ -128,7 +133,13 @@ namespace AshenVigil.Core
                         if(Arrows.Count<24)Arrows.Add(new Arrow{id=a.id,x=x,y=y,vx=a.facing*590,vy=(a.targetY-y)/flight-240*flight,damage=m.damage});
                         game.Emit("arrow-shot");
                     }
-                    if(a.time>=m.windup+m.active+m.recovery){z.attack=null;z.cooldown=.24f;}
+                    if(a.time>=m.windup+m.active+m.recovery)
+                    {
+                        bool follow=visible&&a.move.id!="shove"&&a.combo+1<SequenceLength(z.type)&&Math.Abs(dy)<100&&
+                            Math.Abs(dx)<(z.type=="bow"?760:150)&&dx*a.facing>0;
+                        if(follow)StartAttack(z,SequenceMove(z.type,a.combo+1),a.combo+1);
+                        else{z.attack=null;z.cooldown=z.type=="axe"?1.15f:.70f;}
+                    }
                 }
                 else
                 {
@@ -152,17 +163,17 @@ namespace AshenVigil.Core
                             (other.Center-z.Center)*move>0&&Math.Abs(other.Center-z.Center)<40){move=0;break;}
                     }
                     z.running=chase&&move!=0&&(distance>145||!z.grounded);
-                    float speed=z.running?(z.type=="fist"?235:z.type=="axe"?185:165):85;
+                    float speed=z.running?(z.type=="fist"?190:z.type=="axe"?140:135):65;
                     if(z.grounded)z.vx+=Maths.Clamp(move*speed-z.vx,-950*dt,950*dt);
                     if(visible&&z.grounded&&z.cooldown<=0&&Math.Abs(dy)<95&&distance<(z.type=="bow"?760:110)&&CanAttack(z))
-                        StartAttack(z,z.type=="bow"?(distance<85?"shove":"shot"):z.type=="axe"?(z.serial%2==1?"sweep":"cleave"):(z.serial%2==1?"lunge":"jab"));
+                        StartAttack(z,z.type=="bow"&&distance<85?"shove":SequenceMove(z.type,0));
                 }
                 float oldX=z.x,oldY=z.y;bool was=z.grounded;z.vy=Math.Min(1000,z.vy+1850*dt);game.Move(z,dt,oldX,oldY,was,false);
                 z.phase+=Math.Abs(z.x-oldX)/(Math.Abs(z.vx)>150?120:65);
                 if(z.y>game.World.height){z.dead=true;continue;}
                 var strike=EnemyStrike(z);
                 if(!safe&&strike.HasValue&&!z.attack.hit&&Hits(strike.Value,p)&&!Wall(strike.Value.x,strike.Value.y,p.Center,p.y+24))
-                {z.attack.hit=true;Receive(z.attack.id,(int)z.attack.move.damage,z.attack.facing);if(p!=game.Player)return;}
+                {z.attack.hit=true;Receive(z.attack.id,(int)z.attack.move.damage,z.attack.facing);if(p!=game.Player||game.Dead)return;}
             }
             for(int i=Arrows.Count-1;i>=0;i--)
             {
@@ -171,7 +182,7 @@ namespace AshenVigil.Core
                 float? wall=TerrainHit(x,y,a.x,a.y),hit=BoxFraction(x,y,a.x,a.y,p.x-3,p.Feet-height-3,p.w+6,height+6);
                 if(a.life<=0||(wall.HasValue&&(!hit.HasValue||wall.Value<=hit.Value))){Arrows.RemoveAt(i);continue;}
                 if(hit.HasValue)
-                {Arrows.RemoveAt(i);if(!safe)Receive(a.id,(int)a.damage,Math.Sign(a.vx));if(game.Player!=p)return;}
+                {Arrows.RemoveAt(i);if(!safe)Receive(a.id,(int)a.damage,Math.Sign(a.vx));if(game.Player!=p||game.Dead)return;}
             }
         }
         bool CanAttack(Enemy self)
@@ -203,7 +214,9 @@ namespace AshenVigil.Core
         static readonly int[,] Links={{0,1,17},{1,2,17},{1,3,21},{1,4,24},{2,5,21},{2,6,21},{3,4,35},{5,6,19}};
         void Corpse(Enemy z,float dt)
         {
-            z.deathTime+=dt;if(z.corpse==null||z.deathTime>4)return;
+            z.deathTime+=dt;
+            if(!z.willReleased&&z.deathTime>=1.25f){z.willReleased=true;game.CollectWill(z.type=="axe"?25:z.type=="bow"?15:12);}
+            if(z.corpse==null||z.deathTime>1.5f)return;
             foreach(var n in z.corpse)n.Integrate(dt,0,1100,.98f);
             for(int pass=0;pass<6;pass++)
             {

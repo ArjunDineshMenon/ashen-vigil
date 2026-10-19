@@ -15,6 +15,9 @@ namespace AshenVigil.Core
         public readonly CombatSystem Combat;
         public ClothSimulation Cape=new ClothSimulation();
         public float Time;
+        public bool Dead {get;private set;}
+        public float DeathTime {get;private set;}
+        public const float DeathReveal=1.8f,DeathBlackout=1f;
         public const float RollDuration=.44f;
         public const float FocusRate=.45f;
         // Real-time duration: slowing the simulation must not extend itself indefinitely.
@@ -45,7 +48,7 @@ namespace AshenVigil.Core
             if(Array.Find(World.objects,o=>o.id==s.checkpoint&&o.type=="flame")==null)s.checkpoint=null;
             if(!s.inventory.Contains(s.equipped.sword)||Array.Find(World.items,i=>i.id==s.equipped.sword&&i.slot=="sword")==null)s.equipped.sword=null;
             if(!s.inventory.Contains(s.equipped.armor)||Array.Find(World.items,i=>i.id==s.equipped.armor&&i.slot=="armor")==null)s.equipped.armor=null;
-            s.health=100;s.heals=(int)Maths.Clamp(s.heals,0,99);s.deaths=Math.Max(0,s.deaths);
+            s.health=100;s.heals=(int)Maths.Clamp(s.heals,0,99);s.deaths=Math.Max(0,s.deaths);s.will=(int)Maths.Clamp(s.will,0,100);
             if(float.IsNaN(s.elapsed)||float.IsInfinity(s.elapsed)||s.elapsed<0)s.elapsed=0;
             return s;
         }
@@ -74,6 +77,14 @@ namespace AshenVigil.Core
         public void Update(float dt,Controls input)
         {
             if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return;
+            if(Dead)
+            {
+                // Death presentation uses real elapsed time, independently of perfect-dodge focus.
+                float elapsedDeath=Math.Min(dt,.1f);DeathTime+=elapsedDeath;Time+=elapsedDeath;State.elapsed+=elapsedDeath;
+                pending=new Controls();accumulator=0;
+                if(DeathTime>=DeathReveal+DeathBlackout)Respawn(false);
+                return;
+            }
             pending.jump|=input.jump;pending.jumpRelease|=input.jumpRelease;pending.dash|=input.dash;
             pending.attack|=input.attack;pending.interact|=input.interact;pending.heal|=input.heal;
             float elapsed=Math.Min(dt,.1f);
@@ -86,6 +97,7 @@ namespace AshenVigil.Core
                 input.jump=pending.jump;input.jumpRelease=pending.jumpRelease;input.dash=pending.dash;
                 input.attack=pending.attack;input.interact=pending.interact;input.heal=pending.heal;
                 Step((float)tick,input);pending=new Controls();input.ClearEdges();accumulator-=tick;
+                if(Dead){accumulator=0;break;}
             }
         }
         void AdvanceAction(float dt,Controls input)
@@ -97,9 +109,14 @@ namespace AshenVigil.Core
                 if(a.kind=="swing")
                 {
                     var move=SwordMotion.Get(a);
-                    if(input.attack&&a.combo<2&&a.time>=.10f)a.queued=true;
+                    if(input.attack&&SwordMotion.CanChain(a)&&a.time>=.06f)a.queued=true;
                     if(!a.struck&&a.time>=move.windup){a.struck=true;Emit("sword-swing");}
-                    if(a.time>=move.Duration){if(a.queued)Begin("swing",a.combo+1);else{p.action=null;p.actionCooldown=.06f;}}
+                    if(a.time>=(a.queued?move.windup+move.active+move.recovery*.55f:move.Duration))
+                    {
+                        if(a.queued){float entry=SwordMotion.Angle(a);Begin("swing",a.combo+1);p.action.family=a.family;p.action.move=SwordMotion.ChainMove(a.family,a.combo+1);p.action.entryAngle=entry;}
+                        else{p.action=null;p.actionCooldown=.09f;}
+                        input.attack=false;
+                    }
                 }
                 else if(a.kind=="dodge"&&a.time>=RollDuration){p.action=null;p.actionCooldown=0;EndFocus();}
                 else if(a.kind=="rest")
@@ -110,7 +127,7 @@ namespace AshenVigil.Core
             }
             if(p.action==null&&p.stagger<=0&&p.actionCooldown<=0&&input.attack&&!p.climbing&&p.dash<=0)
             {
-                if(!string.IsNullOrEmpty(State.equipped.sword)){Begin("swing");p.action.move=!p.grounded?5:input.up?3:input.down?4:0;}
+                if(!string.IsNullOrEmpty(State.equipped.sword)){Begin("swing");p.action.family=input.up?1:input.down?2:!p.grounded?3:0;p.action.move=SwordMotion.ChainMove(p.action.family,0);}
                 else Emit("message","Find the watchman’s sword to draw steel.");
             }
         }
@@ -178,8 +195,8 @@ namespace AshenVigil.Core
             p.phase+=Math.Abs(p.x-oldX)/(Math.Abs(p.vx)>200?190:70);
             float targetLean=Maths.Clamp(p.vx/1700+(p.vx-oldVX)/dt/18000,-.32f,.32f);
             p.lean+=(targetLean-p.lean)*(1-(float)Math.Exp(-dt*12));
-            if(p.y>World.height){Respawn(true);return;}
-            Combat.Update(dt);if(Player!=p)return;
+            if(p.y>World.height){Die();return;}
+            Combat.Update(dt);if(Player!=p||Dead)return;
             Cape.Update(dt,Time,p,BodyPose.Traveler(p,Time).CapeAnchor(p),Solids);
             if(input.heal)Heal();
             Region=World.RegionAt(p.Center,p.Feet);
@@ -279,11 +296,20 @@ namespace AshenVigil.Core
         }
         public void Damage(int amount,int direction=0)
         {
-            if(Player.invulnerable>0)return;
+            if(Dead||Player.invulnerable>0)return;
             Player.action=null;Player.dash=0;Player.stagger=.5f;Player.hurtDirection=direction==0?-Player.facing:direction;
             Player.weave=0;Player.weaveAttack=null;EndFocus();State.health=Math.Max(0,State.health-amount);Player.invulnerable=.8f;Emit("hurt");
-            if(State.health<=0)Respawn(true);
+            if(State.health<=0)Die();
         }
+        public void Die()
+        {
+            if(Dead)return;
+            Dead=true;DeathTime=0;State.health=0;State.deaths++;EndFocus();Near=null;
+            Player.action=null;Player.vx=Player.vy=Player.knockback=Player.dash=0;Player.stagger=0;
+            pending=new Controls();Emit("death");
+        }
+        public void CollectWill(int amount)
+        {State.will=(int)Maths.Clamp(State.will+Math.Max(0,amount),0,100);Emit("will");Emit("save");}
         public void Heal()
         {
             if(State.heals<=0){Emit("message","No healing draughts. Rest at a flame.");return;}
@@ -291,7 +317,7 @@ namespace AshenVigil.Core
         }
         public void Respawn(bool died)
         {
-            State.health=100;if(died)State.deaths++;Player=MakePlayer();Combat.Reset();Cape=new ClothSimulation();Near=null;pending=new Controls();EndFocus();Emit("save");Emit("respawn");
+            State.health=100;if(died)State.deaths++;Dead=false;DeathTime=0;Player=MakePlayer();Combat.Reset();Cape=new ClothSimulation();Near=null;pending=new Controls();EndFocus();Emit("save");Emit("respawn");
         }
     }
 }

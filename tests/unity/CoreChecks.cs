@@ -184,6 +184,77 @@ static class CoreChecks
                     Assert(Math.Abs(Maths.Distance(strike.Value.ex-strike.Value.x,strike.Value.ey-strike.Value.y)-move.reach)<.01f,"Blade and move reach differ");
                 }
             });
+            Check("three distinct buffered combo families retain their chosen style",()=>{
+                foreach(int family in new[]{0,1,2})
+                {
+                    var g=Fresh();g.Combat.Enemies.Clear();Interact(g,"watchman-chest");
+                    g.Update(1f/60,new Controls{attack=true,up=family==1,down=family==2});
+                    var seen=new System.Collections.Generic.HashSet<int>();
+                    for(int f=0;f<360;f++)
+                    {
+                        var a=g.Player.action;if(a==null)break;seen.Add(a.move);
+                        Assert(a.family==family&&a.move==SwordMotion.ChainMove(family,a.combo),"Combo changed family");
+                        g.Update(1f/120,new Controls{attack=f%12==0,up=family!=1,down=family!=2});
+                        if(g.Player.action!=null&&g.Player.action.combo!=a.combo)
+                            Assert(Math.Abs(g.Player.action.entryAngle-SwordMotion.Angle(a))<.001f,"Chained sword teleported between strokes");
+                    }
+                    Assert(seen.Count==3,"Spam did not reach all three moves for family "+family);
+                }
+            });
+            Check("sky combos reach airborne targets and low combos stay at leg height",()=>{
+                foreach(int family in new[]{1,2})
+                {
+                    var p=new Body{x=5000,y=640-74};bool skyHit=false,legHit=false;
+                    var flying=new Body{x=p.Center+45,y=p.Feet-155,w=35,h=45};
+                    var legs=new Body{x=p.Center+55,y=p.Feet-25,w=35,h=25};
+                    for(int c=0;c<3;c++)
+                    {
+                        p.action=new ActionState{kind="swing",facing=1,move=SwordMotion.ChainMove(family,c),family=family};var m=SwordMotion.Get(p.action);
+                        for(int sample=0;sample<30;sample++){p.action.time=m.windup+m.active*(sample+.5f)/30;var blade=CombatSystem.Blade(p).Value;skyHit|=CombatSystem.Hits(blade,flying);legHit|=CombatSystem.Hits(blade,legs);}
+                    }
+                    Assert(family==1?skyHit&&!legHit:legHit&&!skyHit,"Combo does not match its target height");
+                }
+            });
+            Check("hollow and cleaver execute distinct predictable sequences with tuned damage",()=>{
+                foreach(string type in new[]{"fist","axe"})
+                {
+                    var g=Fresh();var z=g.Combat.Enemies[0];g.Combat.Enemies.RemoveAll(e=>e!=z);z.type=type;
+                    g.Solids.Clear();g.Solids.Add(new Surface{x=4800,y=640,w=1000,h=500});
+                    z.x=z.home=5000;z.y=640-z.h;z.facing=1;z.cooldown=0;
+                    g.Player.x=5070;g.Player.y=640-g.Player.h;g.Player.invulnerable=60;
+                    var seen=new System.Collections.Generic.HashSet<string>();
+                    for(int f=0;f<400;f++){Tick(g,1,new Controls());if(z.attack!=null)seen.Add(z.attack.move.id);}
+                    for(int step=0;step<CombatSystem.SequenceLength(type);step++)
+                    {
+                        string id=CombatSystem.SequenceMove(type,step);Assert(seen.Contains(id),"Missing enemy sequence move "+id);
+                        var move=Array.Find(world.moves,m=>m.id==id);Assert(move.damage==(type=="axe"?25:8),"Wrong enemy damage");
+                        if(type=="axe")Assert(move.windup>=.95f&&move.recovery>=.95f,"Heavy attack lacks telegraph/recovery");
+                    }
+                    Assert(z.h>=94,"Zombie height not increased");
+                }
+            });
+            Check("enemy evaporation grants Will once, caps mana and survives save loading",()=>{
+                var g=Fresh();Interact(g,"watchman-chest");var z=g.Combat.Enemies[0];g.Combat.Enemies.RemoveAll(e=>e!=z);
+                g.Solids.Clear();g.Solids.Add(new Surface{x=4800,y=640,w=700,h=500});g.Player.x=5000;g.Player.y=640-g.Player.h;
+                z.x=5050;z.y=640-z.h;z.health=1;g.Begin("swing");g.Player.action.time=.24f;
+                g.Combat.Update(1f/120);Assert(z.dead&&g.State.will==0,"Kill/reward timing incorrect");
+                Tick(g,80,new Controls());int reward=z.type=="axe"?25:z.type=="bow"?15:12;
+                Assert(g.State.will==reward&&z.willReleased,"Evaporated enemy did not grant Will");
+                Tick(g,120,new Controls());Assert(g.State.will==reward,"Duplicate Will reward");
+                g.CollectWill(200);Assert(g.State.will==100,"Mana exceeded maximum");
+                var json=new JavaScriptSerializer();var loaded=new GameSimulation(world,json.Deserialize<SaveData>(json.Serialize(g.State)));
+                Assert(loaded.State.will==100,"Will was not saved");
+            });
+            Check("death locks input, shows one-second blackout and respawns at last flame",()=>{
+                var g=Fresh();g.Combat.Enemies.Clear();Interact(g,"spawn-flame");Tick(g,150,new Controls());
+                g.Player.x=2600;g.State.will=37;var old=g.Player;g.Damage(100);g.Die();
+                Assert(g.Dead&&g.State.health==0&&g.State.deaths==1,"Death state/count wrong");
+                Tick(g,120,new Controls{attack=true,dash=true,right=true,jump=true,heal=true});
+                Assert(g.Dead&&g.Player==old&&g.Player.x==2600&&g.Player.action==null,"Death accepted input or respawned too early");
+                Assert(g.DeathTime>=GameSimulation.DeathReveal&&g.DeathTime<GameSimulation.DeathReveal+GameSimulation.DeathBlackout,"Blackout missing");
+                Tick(g,49,new Controls());Assert(!g.Dead&&g.State.health==100&&Math.Abs(g.Player.x-590)<1&&g.State.will==37,"Checkpoint respawn wrong");
+                g.Player.y=world.height+10;Tick(g,1,new Controls());Assert(g.Dead&&g.State.deaths==2,"Falling bypassed death flow");
+            });
             Console.WriteLine(passed+" C# core checks passed. Unity rendering and Web builds require the Editor.");return 0;
         }
         catch(Exception e){Console.Error.WriteLine(e);return 1;}
