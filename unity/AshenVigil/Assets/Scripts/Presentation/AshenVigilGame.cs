@@ -19,9 +19,10 @@ namespace AshenVigil.Unity
         AudioSource audioSource;
         AudioClip rustle;
         Texture2D parchment,leather;
-        GUIStyle titleStyle,bodyStyle,buttonStyle,hudStyle;
+        GUIStyle titleStyle,bodyStyle,buttonStyle,hudStyle,deathStyle;
+        Font deathFont;
         string menu="title",message="",readTitle="",readText="",failure;
-        float messageUntil,cameraX,cameraY;
+        float messageUntil,cameraX,cameraY,displayWill,willPulse;
         string inscriptionTitle="",inscriptionText="";
         float inscriptionUntil;
         int selection;
@@ -67,6 +68,7 @@ namespace AshenVigil.Unity
             foreach(var z in game.Combat.Enemies)enemies.Add(new ActorView(transform,art,z.id,160));
             for(int i=0;i<24;i++)arrows.Add(art.Create(transform,"Arrow "+i,"arrow",190));
             cameraX=game.Player.Center+110;cameraY=game.Player.y-80;
+            displayWill=game.State.will;
         }
         void Update()
         {
@@ -74,8 +76,8 @@ namespace AshenVigil.Unity
             if(Input.GetKeyDown(KeyCode.O))sound=!sound;
             bool closeInscription=inscriptionUntil>Time.unscaledTime&&(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.E));
             if(closeInscription)inscriptionUntil=0;
-            else if(Input.GetKeyDown(KeyCode.Escape))SetMenu(menu==""?"pause":menu=="title"?"title":"");
-            if(menu=="")
+            else if(!game.Dead&&Input.GetKeyDown(KeyCode.Escape))SetMenu(menu==""?"pause":menu=="title"?"title":"");
+            if(menu==""&&!game.Dead)
             {
                 if(Input.GetKeyDown(KeyCode.I))SetMenu("inventory");
                 else if(Input.GetKeyDown(KeyCode.M))SetMenu("map");
@@ -96,6 +98,8 @@ namespace AshenVigil.Unity
                     if(e.type=="inscription"){inscriptionTitle=e.title;inscriptionText=e.text;inscriptionUntil=Time.unscaledTime+16;}
                     if(e.type=="message"||e.type=="region"){message=e.text;messageUntil=Time.unscaledTime+3.5f;}
                     if(e.type=="respawn"){cameraX=game.Player.Center+110;cameraY=game.Player.y-80;}
+                    if(e.type=="death"){menu="";messageUntil=inscriptionUntil=0;}
+                    if(e.type=="will")willPulse=.65f;
                     // Combat communicates through movement, sound and impact, without subtitles.
                     if(sound&&(e.type=="sword-swing"||e.type=="enemy-hit"||e.type=="perfect-dodge"||e.type=="arrow-shot"||e.type=="land"||e.type=="hurt"))
                     {audioSource.pitch=e.type=="hurt"?.6f:e.type=="perfect-dodge"?1.6f:1;audioSource.PlayOneShot(rustle,.5f);}
@@ -107,6 +111,7 @@ namespace AshenVigil.Unity
                 if(Input.GetKeyDown(KeyCode.DownArrow)||Input.GetKeyDown(KeyCode.Tab))selection++;
                 if(Input.GetKeyDown(KeyCode.UpArrow))selection--;
             }
+            displayWill=Mathf.Lerp(displayWill,game.State.will,1-Mathf.Exp(-Time.unscaledDeltaTime*7));willPulse=Mathf.Max(0,willPulse-Time.unscaledDeltaTime);
             float zoom=game.Player.grounded&&Math.Abs(game.Player.vx)<230?2.8f:3.25f;
             view.orthographicSize=Mathf.Lerp(view.orthographicSize,zoom,1-Mathf.Exp(-Time.unscaledDeltaTime*3));
             float width=view.orthographicSize*200*view.aspect;
@@ -135,6 +140,7 @@ namespace AshenVigil.Unity
         {
             if(world!=null)world.Dispose();if(traveler!=null)traveler.Dispose();foreach(var e in enemies)e.Dispose();
             if(characters!=null)characters.Dispose();if(art!=null)art.Dispose();if(rustle!=null)Destroy(rustle);
+            if(deathFont!=null)Destroy(deathFont);
         }
         void Styles()
         {
@@ -144,6 +150,8 @@ namespace AshenVigil.Unity
             bodyStyle=new GUIStyle(GUI.skin.label){fontSize=19,wordWrap=true};bodyStyle.normal.textColor=ink;
             buttonStyle=new GUIStyle(GUI.skin.button){fontSize=20,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(20,20,8,8)};
             hudStyle=new GUIStyle(GUI.skin.label){fontSize=18,wordWrap=true};hudStyle.normal.textColor=new Color(.87f,.83f,.7f);
+            deathFont=Font.CreateDynamicFontFromOSFont("Georgia",64);
+            deathStyle=new GUIStyle(GUI.skin.label){font=deathFont,fontSize=64,alignment=TextAnchor.MiddleCenter};
         }
         void OnGUI()
         {
@@ -151,13 +159,29 @@ namespace AshenVigil.Unity
             GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1280*scale)/2,(Screen.height-720*scale)/2,0),Quaternion.identity,new Vector3(scale,scale,1));
             if(failure!=null){GUI.Box(new Rect(180,180,920,320),"");GUI.Label(new Rect(220,220,840,250),failure,hudStyle);return;}
             if(game==null)return;
+            if(game.Dead)
+            {
+                float t=game.DeathTime;var matrix=GUI.matrix;GUI.matrix=Matrix4x4.identity;
+                float darkness=t>=GameSimulation.DeathReveal?1:Mathf.Lerp(.18f,.84f,Mathf.Clamp01(t/.65f));
+                GUI.color=new Color(0,0,0,darkness);GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);GUI.matrix=matrix;GUI.color=Color.white;
+                if(t<GameSimulation.DeathReveal)
+                {
+                    float opacity=Mathf.Clamp01((t-.15f)/.45f)*Mathf.Clamp01((GameSimulation.DeathReveal-t)/.25f);
+                    deathStyle.normal.textColor=new Color(.61f,.09f,.065f,opacity);
+                    GUI.Label(new Rect(140,285,1000,150),"Y O U   D I E D",deathStyle);
+                }
+                return;
+            }
             if(menu=="")
             {
                 GUI.color=new Color(.30f,.24f,.14f,.96f);GUI.DrawTexture(new Rect(29,29,414,18),Texture2D.whiteTexture);
                 GUI.color=new Color(.055f,.025f,.02f,.95f);GUI.DrawTexture(new Rect(32,32,408,12),Texture2D.whiteTexture);
                 GUI.color=new Color(.60f,.055f,.045f);GUI.DrawTexture(new Rect(33,33,406*game.State.health/100f,10),Texture2D.whiteTexture);
                 GUI.color=new Color(.89f,.20f,.12f,.50f);GUI.DrawTexture(new Rect(33,33,406*game.State.health/100f,2),Texture2D.whiteTexture);GUI.color=Color.white;
-                GUI.Label(new Rect(30,665,1180,35),"A / D move   Shift run   Space jump   J combo   W+J overhead   S+J low cut   K / L roll   E interact   Q heal",hudStyle);
+                GUI.color=new Color(.24f,.25f,.30f,.96f);GUI.DrawTexture(new Rect(29,52,414,13),Texture2D.whiteTexture);
+                GUI.color=new Color(.015f,.03f,.065f,.95f);GUI.DrawTexture(new Rect(32,55,408,7),Texture2D.whiteTexture);
+                GUI.color=new Color(.12f+willPulse*.18f,.36f+willPulse*.3f,.85f);GUI.DrawTexture(new Rect(33,55,406*displayWill/100f,7),Texture2D.whiteTexture);GUI.color=Color.white;
+                GUI.Label(new Rect(30,665,1180,35),"A / D move   Shift run   Space jump   J ground   W+J sky   S+J low   K / L roll   E interact   Q heal",hudStyle);
                 if(game.Near!=null)GUI.Label(new Rect(450,612,600,35),"E · "+Prompt(game.Near),hudStyle);
                 if(Time.unscaledTime<messageUntil)
                 {GUI.DrawTexture(new Rect(360,105,560,76),parchment,ScaleMode.StretchToFill);GUI.Label(new Rect(382,120,516,50),message,bodyStyle);}

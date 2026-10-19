@@ -247,8 +247,8 @@ static class CoreChecks
             });
             Check("death locks input, shows one-second blackout and respawns at last flame",()=>{
                 var g=Fresh();g.Combat.Enemies.Clear();Interact(g,"spawn-flame");Tick(g,150,new Controls());
-                g.Player.x=2600;g.State.will=37;var old=g.Player;g.Damage(100);g.Die();
-                Assert(g.Dead&&g.State.health==0&&g.State.deaths==1,"Death state/count wrong");
+                g.Player.x=2600;g.State.will=37;var old=g.Player;g.Combat.Receive("fatal",100,1);g.Die();
+                Assert(g.Dead&&g.State.health==0&&g.State.deaths==1&&old.vx==0,"Death state/count wrong");
                 Tick(g,120,new Controls{attack=true,dash=true,right=true,jump=true,heal=true});
                 Assert(g.Dead&&g.Player==old&&g.Player.x==2600&&g.Player.action==null,"Death accepted input or respawned too early");
                 Assert(g.DeathTime>=GameSimulation.DeathReveal&&g.DeathTime<GameSimulation.DeathReveal+GameSimulation.DeathBlackout,"Blackout missing");

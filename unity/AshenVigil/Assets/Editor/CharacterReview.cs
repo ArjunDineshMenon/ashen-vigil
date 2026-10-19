@@ -29,13 +29,27 @@ namespace AshenVigil.Unity.Editor
             for(int i=0;i<20;i++){knight.Traveler(game);enemy.Zombie(z,game);}
             cam.transform.position=new Vector3(.60f,.43f,-6);
             Write(cam,Path.Combine(output,"knight-and-cleaver.png"),1600,1100);
+            var heavy=Array.Find(data.moves,m=>m.id=="cleave");
+            foreach(float phase in new[]{heavy.windup*.7f,heavy.windup+heavy.active*.6f})
+            {
+                z.attack=new EnemyAttack{move=heavy,time=phase,facing=-1};
+                for(int frame=0;frame<20;frame++){game.Time+=1f/60;enemy.Zombie(z,game);}
+                Write(cam,Path.Combine(output,phase<heavy.windup?"cleaver-windup.png":"cleaver-followthrough.png"),1600,1100);
+            }
+            z.attack=null;z.x=game.Player.x+50;z.y=-z.h;z.health=1;
+            game.Solids.Clear();game.Solids.Add(new Surface{x=-1000,y=0,w=3000,h=500});
+            game.Begin("swing");game.Player.action.time=.24f;game.Combat.Update(1f/120);game.Player.action=null;
+            if(!z.dead)throw new Exception("Evaporation capture did not kill target through blade collision");
+            for(int frame=0;frame<42;frame++){game.Time+=1f/60;game.Combat.Update(1f/60);knight.Traveler(game);enemy.Zombie(z,game);}
+            Write(cam,Path.Combine(output,"evaporating-will.png"),1600,1100);
+            game.RefreshSolids();z.dead=false;z.corpse=null;z.health=z.maxHealth;
             z.x=5000;enemy.Zombie(z,game);cam.orthographicSize=.60f;
-            foreach(string mode in new[]{"walk","run","run-left","roll","stagger","overhead"})
+            foreach(string mode in new[]{"walk","run","run-left","roll","stagger","sky-combo","low-combo"})
             {
                 bool running=mode.StartsWith("run");game.Player.facing=mode=="run-left"?-1:1;
                 game.EndFocus();game.Player.action=null;game.Player.stagger=0;game.Player.vx=mode=="walk"?105:running?445*game.Player.facing:0;
                 if(mode=="roll"){game.Begin("dodge");game.Player.action.time=.05f;game.Combat.Receive("close-roll",20,1);}
-                if(mode=="overhead"){game.Begin("swing");game.Player.action.move=3;}
+                if(mode=="sky-combo"||mode=="low-combo"){game.Begin("swing");game.Player.action.move=mode=="sky-combo"?7:9;}
                 for(int frame=0;frame<30;frame++)
                 {
                     game.Time+=1f/60;game.Player.x+=game.Player.vx/60;game.Player.phase+=Mathf.Abs(game.Player.vx)/60/(running?190:70);
@@ -46,6 +60,19 @@ namespace AshenVigil.Unity.Editor
                     if(frame==10||frame==20)Write(cam,Path.Combine(output,"detail-"+mode+"-"+frame+".png"),960,960);
                 }
             }
+            foreach(int face in new[]{1,-1})
+            {
+                game.EndFocus();game.Player.action=null;game.Player.stagger=0;game.Player.facing=face;game.Player.grounded=true;
+                for(int frame=0;frame<140;frame++)
+                {
+                    game.Player.vx=frame<35?445*face:0;game.Player.x+=game.Player.vx/60;game.Player.phase+=Mathf.Abs(game.Player.vx)/60/190;game.Time+=1f/60;
+                    knight.Traveler(game);
+                }
+                if(Mathf.Abs(knight.IdleLean)>.1f)throw new Exception("Knight retains running lean after stopping");
+                cam.transform.position=new Vector3(game.Player.Center*.01f,-game.Player.Feet*.01f+.38f,-6);
+                Write(cam,Path.Combine(output,"settled-stop-"+face+".png"),960,960);
+            }
+            Debug.Log("STOP_POSE_CHECK_PASSED: upright recovery in both directions");
             UnityEngine.Object.DestroyImmediate(root);UnityEngine.Object.DestroyImmediate(cam.gameObject);
 
             root=new GameObject("Graveyard review");var world=new WorldView(root.transform,art,game);knight=new KnightView(root.transform,geometry,art,"Knight");

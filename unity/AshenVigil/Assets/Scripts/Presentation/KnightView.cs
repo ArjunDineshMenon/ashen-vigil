@@ -20,12 +20,17 @@ namespace AshenVigil.Unity
         readonly SpriteRenderer shadow,aura;
         readonly Vector3[] plantedFoot=new Vector3[2],liftOff=new Vector3[2];
         readonly bool[] planted=new bool[2];
+        readonly Vector3[] lastFeet=new Vector3[2],settleStart=new Vector3[2];
+        readonly float[] settling={1,1};
         readonly TrailRenderer trail;
         readonly Mesh capeMesh;
         readonly Vector3[] capeVertices=new Vector3[45];
         readonly GameObject capeObject;
         Vector3 modelOffset;
-        float yaw=115,speed,previousTime=-1,bodyDrop,dropVelocity;
+        float yaw=115,speed,previousTime=-1,bodyDrop,dropVelocity,runBlend,leanAngle,twistAngle,lastSpeed,braking;
+        Body lastBody;
+        bool wasMoving;
+        public float IdleLean {get{return leanAngle;}}
         public KnightView(Transform parent,CharacterGeometry geometry,ArtLibrary art,string name)
         {
             root=CharacterGeometry.Joint(parent,name+" imported knight",Vector3.zero);
@@ -99,28 +104,38 @@ namespace AshenVigil.Unity
         {
             var p=game.Player;var a=p.action;float size=p.h*.01f;
             float dt=previousTime<0?1f/60:Mathf.Clamp(game.Time-previousTime,0,.1f);previousTime=game.Time;
+            if(lastBody!=p){lastBody=p;speed=runBlend=leanAngle=twistAngle=braking=bodyDrop=dropVelocity=0;wasMoving=false;planted[0]=planted[1]=false;settling[0]=settling[1]=1;trail.Clear();}
             int face=a!=null?a.facing:p.facing;
             bool roll=a!=null&&a.kind=="dodge",swing=a!=null&&a.kind=="swing";
-            float rest=BodyPose.Traveler(p,game.Time).rest,run=Mathf.Clamp01((Mathf.Abs(p.vx)-130)/210);
+            float rest=BodyPose.Traveler(p,game.Time).rest;
+            runBlend=Smooth(runBlend,Mathf.Clamp01((Mathf.Abs(p.vx)-130)/210),10,dt);float run=runBlend;
+            float death=game.Dead?SwordMotion.Ease(game.DeathTime/.85f):0;
             float hurt=p.stagger>0?Mathf.Sin(Mathf.Clamp01((.5f-p.stagger)/.5f)*Mathf.PI)*Mathf.Exp(-(.5f-p.stagger)*2):0;
             speed=Smooth(speed,Mathf.Abs(p.vx),15,dt);yaw=Mathf.MoveTowardsAngle(yaw,face*115,dt*850);
+            float movement=Mathf.Clamp01(speed/130);
+            float deceleration=dt>0?(lastSpeed-Mathf.Abs(p.vx))/dt:0;lastSpeed=Mathf.Abs(p.vx);
+            braking=Smooth(braking,p.grounded&&!swing&&!roll?Mathf.Clamp01(deceleration/2100)*run:0,12,dt);
             root.localScale=Vector3.one*size;root.position=new Vector3(p.Center*.01f,-p.Feet*.01f,-.85f);root.rotation=Quaternion.Euler(0,yaw,0);model.localPosition=modelOffset;
             foreach(var pair in bones){pair.Value.localRotation=bind[pair.Key];pair.Value.localPosition=positions[pair.Key];}
             float cycle=p.phase*Mathf.PI*2;
-            float load=p.grounded?Mathf.Abs(Mathf.Sin(cycle))*(.012f+run*.025f):0;
+            float load=p.grounded?Mathf.Abs(Mathf.Sin(cycle))*(.012f+run*.025f)*movement:0;
             float locomotionBend=p.grounded&&speed>14&&!swing?Mathf.Lerp(.055f,.09f,run):.015f;
-            float desiredDrop=roll?.18f:locomotionBend+rest*.15f+load+hurt*.055f+(swing&&a.move==4?.09f:0);
+            float crouch=swing?SwordMotion.Get(a).crouch:0;
+            float desiredDrop=roll?.18f:locomotionBend+rest*.15f+load+hurt*.055f+crouch+braking*.035f+death*.19f;
             bodyDrop=Mathf.SmoothDamp(bodyDrop,desiredDrop,ref dropVelocity,roll?.025f:.065f,10,Mathf.Max(.0001f,dt));
             Bone("hips").position+=Vector3.down*size*bodyDrop;
             float effort=swing?SwordMotion.Effort(a):0;
-            Tilt("spine",roll?55:rest*45+run*12+effort*10-hurt*p.hurtDirection*face*28,face);
-            Tilt("chest",roll?28:run*5+effort*14,face);Tilt("head",roll?30:-run*7+hurt*14,face);
-            Bone("chest").rotation=Quaternion.AngleAxis((Mathf.Sin(cycle)*run*7+effort*(a!=null&&a.move==2?48:20))*face,Vector3.up)*Bone("chest").rotation;
+            leanAngle=Smooth(leanAngle,rest*45+run*12+effort*10-hurt*p.hurtDirection*face*28-braking*9+crouch*45,16,dt);
+            twistAngle=Smooth(twistAngle,Mathf.Sin(cycle)*run*7+effort*(swing?SwordMotion.Get(a).twist:0),20,dt);
+            Tilt("spine",roll?55:leanAngle+death*30,face);
+            Tilt("chest",roll?28:run*5+effort*8+death*20,face);Tilt("head",roll?30:-run*7+hurt*14+death*25,face);
+            Bone("chest").rotation=Quaternion.AngleAxis(twistAngle*face,Vector3.up)*Bone("chest").rotation;
+            bool moving=speed>14&&p.grounded&&!roll&&rest<.1f&&!swing&&p.stagger<=0&&!game.Dead;
+            if(wasMoving&&!moving)for(int i=0;i<2;i++){settleStart[i]=lastFeet[i];settling[i]=0;}
             for(int side=0;side<2;side++)
             {
                 string tag=side==0?"L":"R";var hip=Bone("thigh."+tag);var knee=Bone("shin."+tag);var foot=Bone("foot."+tag);Quaternion footOrientation=foot.rotation;
                 float phase=Mathf.Repeat(p.phase+side*.5f,1),stance=Mathf.Lerp(.52f,.21f,run),stride=Mathf.Lerp(.50f,.56f,run)*size;
-                bool moving=speed>14&&p.grounded&&!roll&&rest<.1f&&!swing&&p.stagger<=0;
                 Vector3 target=foot.position;
                 if(roll){planted[side]=false;target=new Vector3(root.position.x+face*(side==0?.18f:-.12f)*size,root.position.y+.27f*size,hip.position.z);}
                 else if(rest>.1f){planted[side]=false;target=new Vector3(root.position.x+face*(side==0?-.18f:.20f)*size,root.position.y+.06f*size,hip.position.z);}
@@ -130,13 +145,21 @@ namespace AshenVigil.Unity
                     bool contact=!moving||phase<stance;
                     if(contact)
                     {
-                        if(!planted[side]||Mathf.Abs(plantedFoot[side].x-root.position.x)>size*.58f)
+                        if(!moving)
+                        {
+                            // Finish the trailing step, then plant under the hips; do not retain a sprint split.
+                            settling[side]=Mathf.Min(1,settling[side]+dt/(side==0?.20f:.30f));
+                            Vector3 home=new Vector3(root.position.x+face*(side==0?-.12f:.12f)*size,0,hip.position.z);
+                            plantedFoot[side]=Vector3.Lerp(settleStart[side],home,SwordMotion.Ease(settling[side]));
+                        }
+                        else if(!planted[side]||Mathf.Abs(plantedFoot[side].x-root.position.x)>size*.58f)
                         {
                             float step=moving?stride*.48f:(side==0?-.12f:.12f)*size;
                             plantedFoot[side]=new Vector3(root.position.x+face*step,0,hip.position.z);
                         }
                         planted[side]=true;target=plantedFoot[side];liftOff[side]=target;
                         target.y=-Ground(game,target.x*100,p.Feet)*.01f+.06f*size;
+                        if(!moving&&settling[side]<1)target.y+=Mathf.Sin(settling[side]*Mathf.PI)*size*.035f;
                     }
                     else
                     {
@@ -146,6 +169,7 @@ namespace AshenVigil.Unity
                         target.y=-Ground(game,target.x*100,p.Feet)*.01f+(.06f+Mathf.Sin(Mathf.PI*t)*Mathf.Lerp(.09f,.24f,run))*size;
                     }
                 }
+                lastFeet[side]=target;
                 Reach(hip,knee,foot,target,hip.position+new Vector3(face*.4f,-.1f,0)*size);
                 foot.rotation=footOrientation;
                 if(moving&&phase>stance)foot.rotation=Quaternion.AngleAxis(face*20*Mathf.Sin((phase-stance)/(1-stance)*Mathf.PI),Vector3.forward)*foot.rotation;
@@ -159,6 +183,7 @@ namespace AshenVigil.Unity
                 if(roll||rest>.1f||hurt>0)elbowTarget=shoulder.position+new Vector3(-face*.13f,-.3f,0)*size;
                 Reach(shoulder,elbow,hand,handTarget,elbowTarget);
             }
+            wasMoving=moving;
             bool equipped=!string.IsNullOrEmpty(game.State.equipped.sword);sword.gameObject.SetActive(equipped&&!roll&&rest<.3f);
             float angle=swing?SwordMotion.Angle(a):run>.1f?-.55f+Mathf.Sin(cycle)*.28f:.25f,reach=swing?SwordMotion.Get(a).reach:84;
             Vector3 direction=new Vector3(Mathf.Cos(angle)*face,-Mathf.Sin(angle),0);
@@ -171,7 +196,12 @@ namespace AshenVigil.Unity
                 if(swing&&(a.move==2||a.move==3))Reach(Bone("upperArm.L"),Bone("forearm.L"),Bone("hand.L"),grip-direction*.07f,Bone("upperArm.L").position+Vector3.down*.20f*size);
             }
             else if(equipped&&!roll&&rest<.3f)sword.position=Bone("hand.R").position+direction*.07f;
-            if(roll)
+            if(game.Dead)
+            {
+                sword.gameObject.SetActive(false);
+                root.RotateAround(new Vector3(root.position.x,root.position.y+.16f*size,root.position.z),Vector3.forward,-face*death*82);
+            }
+            else if(roll)
             {
                 float progress=Mathf.Clamp01(a.time/GameSimulation.RollDuration),rotation=360*SwordMotion.Ease(progress);
                 Vector3 pivot=new Vector3(root.position.x,root.position.y+.29f*size,root.position.z);
@@ -188,7 +218,8 @@ namespace AshenVigil.Unity
             aura.enabled=perfect;if(perfect){ArtLibrary.Place(aura,p.Center,p.Feet-p.h*.29f,p.h*.95f,p.h*.8f);aura.color=new Color(.63f,.13f,1,.50f);aura.transform.position+=Vector3.back*1.1f;}
             ArtLibrary.Place(shadow,p.Center,p.Feet+1,p.w*(roll?1.6f:1.35f),7);shadow.color=new Color(0,0,0,p.grounded?.8f:.2f);
             trail.emitting=equipped&&SwordMotion.Active(a);if(dt==0)trail.emitting=false;
-            UpdateCape(game,roll);
+            if(roll||game.Dead||(!Application.isPlaying&&!trail.emitting))trail.Clear();
+            UpdateCape(game,roll||game.Dead);
         }
         void UpdateCape(GameSimulation game,bool roll)
         {

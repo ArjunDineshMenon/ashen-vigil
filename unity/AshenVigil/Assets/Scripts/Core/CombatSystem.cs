@@ -56,7 +56,7 @@ namespace AshenVigil.Core
             if(a!=null&&a.kind=="dodge"&&!a.perfectUsed&&a.time>=.015f&&a.time<=.115f)
             {a.perfectUsed=true;p.weave=.12f;p.weaveAttack=id;game.PerfectFocus();game.Emit("perfect-dodge");return "evaded";}
             game.Damage((int)Math.Round(damage*(string.IsNullOrEmpty(game.State.equipped.armor)?1:.85f)),direction);
-            if(game.Player==p){p.vx=direction*145;p.knockback=direction*35;}
+            if(game.Player==p&&!game.Dead){p.vx=direction*145;p.knockback=direction*35;}
             return "hit";
         }
         public static Strike? Blade(Body p)

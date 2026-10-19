@@ -48,7 +48,14 @@ namespace AshenVigil.Unity
             {
                 float cycle=Mathf.Repeat(p.phase+i*.5f,1),x=i==0?-6:6,y=-1;
                 float scale=p.h/(pose.referenceHeight>0?pose.referenceHeight:54);
-                if(p.grounded&&Mathf.Abs(p.vx)>12&&p.action==null)
+                var enemy=p as Enemy;float attackWeight=enemy!=null?AttackWeight(enemy.attack):0;
+                if(enemy!=null&&enemy.attack!=null&&p.grounded)
+                {
+                    // Brace the rear leg and step through with the front leg as the hips drive the blow.
+                    x=i==0?-14-Mathf.Max(0,attackWeight)*3:15+Mathf.Max(0,attackWeight)*9;
+                    footPlanted[i]=false;
+                }
+                else if(p.grounded&&Mathf.Abs(p.vx)>12&&p.action==null)
                 {
                     float stance=Mathf.Abs(p.vx)>150?.34f:.60f;
                     if(cycle<stance)
@@ -112,17 +119,17 @@ namespace AshenVigil.Unity
         public void Zombie(Enemy z,GameSimulation game)
         {
             Clear();if(Mathf.Abs(z.x-game.Player.x)>1600)return;
-            if(z.dead){Corpse(z);return;}
+            if(z.dead){Corpse(z,game);return;}
             var shadow=Piece("shadow","fog",z.Center,z.Feet,44,8,0,1,.7f,-8);shadow.color=new Color(0,0,0,.7f);
             float dt=lastTime<0?1f/60:Mathf.Clamp(game.Time-lastTime,0,.1f);lastTime=game.Time;
             var attack=z.attack;float weight=AttackWeight(attack);
             float recoil=z.stun>0?Mathf.Sin(Mathf.Clamp01(z.stun/.24f)*Mathf.PI)*-.42f:0;
-            smoothedLean=Mathf.Lerp(smoothedLean,.16f+(z.running?.17f:0)+weight*.30f+recoil,1-Mathf.Exp(-dt*18));
+            smoothedLean=Mathf.Lerp(smoothedLean,.16f+(z.running?.17f:0)+weight*(z.type=="axe"?.55f:.40f)+recoil,1-Mathf.Exp(-dt*18));
             smoothedBob=Mathf.Lerp(smoothedBob,Mathf.Abs(Mathf.Sin(z.phase*Mathf.PI*2))*(z.running?2.8f:1.2f),1-Mathf.Exp(-dt*20));
-            var pose=new BodyPose{referenceHeight=74,hip=new Point(-3+weight*5,-29+smoothedBob+Mathf.Abs(weight)*2),lean=smoothedLean,facing=z.facing};
+            var pose=new BodyPose{referenceHeight=74,hip=new Point(-3+weight*10,-29+smoothedBob+Mathf.Abs(weight)*4),lean=smoothedLean,facing=z.facing};
             Legs(z,pose,game,true);
             Local(z,pose,"torso",z.type+"-torso",pose.Torso(new Point(0,-6)),29,35,pose.lean,3);
-            Local(z,pose,"head",z.type+"-head",pose.Torso(new Point(4,-29)),21,26,pose.lean,4);
+            Local(z,pose,"head",z.type+"-head",pose.Torso(new Point(4,-29)),21,26,pose.lean-weight*.15f,4);
             var shoulder=pose.Torso(new Point(7,-16));var hand=new Point(21+Mathf.Sin(z.phase*6.28f)*4,-25);
             float wind=attack==null?0:SwordMotion.Ease(attack.time/attack.move.windup);
             if(z.type=="bow")hand=new Point(29,-40);
@@ -146,7 +153,13 @@ namespace AshenVigil.Unity
             var elbow=Joint(shoulder,hand,14,16,1);
             Segment("upper-arm","undead-arm",pose.World(z,shoulder),pose.World(z,elbow),9*size,0,z.facing,5);
             Segment("forearm","undead-arm",pose.World(z,elbow),pose.World(z,hand),8*size,1,z.facing,6);
-            Point farShoulder=new Point(-6,-43),farHand=new Point(8-Mathf.Sin(z.phase*6.28f)*9,-26+(z.running?-5:0));
+            Point farShoulder=pose.Torso(new Point(-6,-16)),farHand=new Point(8-Mathf.Sin(z.phase*6.28f)*9-weight*14,-26+(z.running?-5:0)-Mathf.Abs(weight)*5);
+            if(attack!=null&&attack.move.id=="backhand")
+            {
+                farHand=new Point(18+Mathf.Max(0,weight)*22,-34-weight*6);
+                // The backhand changes the leading arm while the torso reverses its windup.
+                Local(z,pose,"torso",z.type+"-torso",pose.Torso(new Point(0,-6)),29,35,pose.lean-weight*.18f,3);
+            }
             if(z.type=="bow"&&attack!=null)farHand=new Point(25-wind*20,-40);
             var farElbow=Joint(farShoulder,farHand,14,16,1);
             Segment("far-upper","undead-arm",pose.World(z,farShoulder),pose.World(z,farElbow),8*size,0,z.facing,2);
@@ -172,14 +185,26 @@ namespace AshenVigil.Unity
             if(a.time<m.windup+m.active)return Mathf.Lerp(-.45f,1,SwordMotion.Ease((a.time-m.windup)/m.active));
             return 1-SwordMotion.Ease((a.time-m.windup-m.active)/m.recovery);
         }
-        void Corpse(Enemy z)
+        void Corpse(Enemy z,GameSimulation game)
         {
-            if(z.corpse==null)return;var n=z.corpse;
+            if(z.corpse==null||z.deathTime>1.6f)return;var n=z.corpse;
+            float fade=1-SwordMotion.Ease((z.deathTime-.12f)/.9f),size=z.h/82;
             for(int i=0;i<4;i++)
-            {var a=n[i<2?1:2];var b=n[i+3];Segment("dead-limb"+i,i<2?"undead-arm":"undead-leg",new Point(a.x,a.y),new Point(b.x,b.y),i<2?8:10);}
+            {var a=n[i<2?1:2];var b=n[i+3];Segment("dead-limb"+i,i<2?"undead-arm":"undead-leg",new Point(a.x,a.y),new Point(b.x,b.y),(i<2?8:10)*size);}
             float angle=Mathf.Atan2(n[1].y-n[2].y,n[1].x-n[2].x)+Mathf.PI/2;
-            Piece("dead-torso",z.type+"-torso",(n[1].x+n[2].x)/2,(n[1].y+n[2].y)/2,28,31,angle,z.facing,.8f,3);
-            Piece("dead-head",z.type+"-head",n[0].x,n[0].y,19,23,angle,z.facing,.8f,4);
+            Piece("dead-torso",z.type+"-torso",(n[1].x+n[2].x)/2,(n[1].y+n[2].y)/2,28*size,31*size,angle,z.facing,.8f,3);
+            Piece("dead-head",z.type+"-head",n[0].x,n[0].y,19*size,23*size,angle,z.facing,.8f,4);
+            foreach(var part in parts.Values)if(part.enabled){var c=part.color;c.a*=fade;part.color=c;}
+            for(int i=0;i<12;i++)
+            {
+                float life=Mathf.Clamp01((z.deathTime-i*.025f)/1.1f);
+                float flow=SwordMotion.Ease((z.deathTime-.45f)/.8f);
+                float x=Mathf.Lerp(n[i%7].x+Mathf.Sin(i*2.4f+life*4)*15,game.Player.Center,flow);
+                float y=Mathf.Lerp(n[i%7].y-life*65,game.Player.y+game.Player.h*.48f,flow);
+                float alpha=Mathf.Sin(life*Mathf.PI)*.65f;
+                var mote=Piece("will-mote"+i,"fog",x,y,9+life*16,13+life*26,0,1,alpha,12);
+                mote.color=new Color(.30f,.64f,1,alpha);
+            }
         }
         public void Dispose(){UnityEngine.Object.Destroy(root.gameObject);}
     }

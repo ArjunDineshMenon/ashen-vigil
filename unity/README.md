@@ -18,15 +18,18 @@ If Unity asks about input handling, this port uses the built-in **Input Manager 
 - C# simulation at 120 Hz: acceleration/braking, sprint, variable jump, double jump, air dash, ground dodge, sloped terrain, ladders, drop-through ledges, sword combo, timed resting, enemy melee and arrows, ragdolls and cape constraints.
 - A perfect dodge accepts contact 15–115 ms into a roll and protects against that one attack for 120 ms of simulation time. It keeps the ground roll, adds a violet rim/aura and slows the remaining roll to 45% speed. Separate attacks can still hit; damage, respawning or the roll ending clears focus.
 - The supplied rusty armor is now a textured, skinned 3D knight with a 16-bone rig, planted-foot IK and simulated cape. Running arms swing forward/backward relative to each shoulder, with bent elbows. Zombies use the earlier textured undead artwork with larger articulated bodies and eased attacks. See [armor and combat notes](../docs/RUSTY-KNIGHT-COMBAT.md).
-- Dodge immediately cancels attacks, resting, recovery or damage stagger when available. Damage visibly recoils and staggers for 0.5 seconds. The HUD has one red health bar without numbers. Sword attacks include a three-cut chain, overhead, low sweep and aerial cut.
-- Larger collision bodies (knight 32×74, enemies 36×82) and a closer camera make actors and scenery easier to see. The camera eases outward during fast traversal and jumps.
+- Dodge immediately cancels attacks, resting, recovery or damage stagger when available. Damage visibly recoils and staggers for 0.5 seconds. J, W+J and S+J each have a distinct three-hit chain for body-level, aerial and leg-height targets. Chained cuts inherit the previous blade angle.
+- Stopping blends the feet into a balanced stance and settles body lean. Zombies stand taller (94 pixels; cleavers 102), pursue more slowly and use full-body attack preparation and follow-through. Hollows chain jab/backhand/lunge for 8 base damage each; cleavers chain two slow, telegraphed heavy cuts for 25 base damage each.
+- Defeated undead fade into blue motes that converge on the knight. Will fills a blue mana bar below the red health bar (both without numbers), caps at 100 and persists in saves and through death. Current rewards are 12 for a hollow, 15 for an archer and 25 for a cleaver; spending Will is not implemented yet.
+- Death locks gameplay input, shows a fading red death title over the fallen knight for 1.8 seconds, then a one-second fully black screen before automatic checkpoint respawn. Enemies reset on respawn; collected Will is retained.
+- Larger collision bodies (knight 32×74, enemies 38×94 or 38×102) and a closer camera make actors and scenery easier to see. The camera eases outward during fast traversal and jumps.
 - Zombies run, remember the player's last position briefly, traverse reachable ledges and stop at dangerous drops. Attack tracking locks before contact; armored cleavers resist stagger late in their windup. Nearby attack limits and sanctuary boundaries keep encounters manageable.
 - Inscriptions open a non-pausing parchment overlay; E or Esc folds it. Small terrain joins no longer catch grounded movement. Loot and pause screens still deliberately pause play.
 - Existing original environment artwork, terrain textures, layered mist, flame frames, embers and smoke.
 - Leather title and parchment menus. Combat captions and routine loading subtitles are absent.
 - Separate local Unity save via PlayerPrefs. Object/checkpoint IDs are retained, but browser localStorage saves are **not automatically imported**.
 
-Controls: A/D or arrows move; Shift sprints; Space jumps; S+Space drops through ledges; W/S climbs; K/L rolls or air-dashes; J chains sword cuts; W+J overhead; S+J low sweep; airborne J aerial cut; E interacts/rests; Q heals; I opens inventory; M opens the region list; G opens graphics; Esc pauses/closes; O toggles sound. Menus accept arrow keys, Tab, Enter and mouse clicks.
+Controls: A/D or arrows move; Shift sprints; Space jumps; S+Space drops through ledges; W/S climbs; K/L rolls or air-dashes; tap J repeatedly for ground combos; hold W while tapping J for sky combos; hold S while tapping J for low combos; airborne unmodified J performs an aerial cut; E interacts/rests; Q heals; I opens inventory; M opens the region list; G opens graphics; Esc pauses/closes; O toggles sound. Menus accept arrow keys, Tab, Enter and mouse clicks.
 
 ## Architecture and remaining work
 
@@ -68,7 +71,7 @@ The art command needs Pillow and converts the existing runtime artwork into PNGs
 
 Verified on Windows:
 
-- **20 C# core checks pass**, compiled with the installed .NET Framework compiler: data integrity; movement; jumps/air dash; one-attack perfect dodge; resting/save round-trip; sword combo; cape; full route; optional route; terrain joins; non-blocking inscriptions; real-time focus expiry; running/memory/sanctuaries; attack commitment; reachable and unreachable enemy gaps; dodge cancellation; half-second stagger; rolling hurtbox; directional and three-cut sword attacks. Traversal disables enemies to isolate map reachability.
+- **25 C# core checks pass**, compiled with the installed .NET Framework compiler: data integrity; movement; jumps/air dash; one-attack perfect dodge; resting/save round-trip; sword combo; cape; full route; optional route; terrain joins; non-blocking inscriptions; real-time focus expiry; running/memory/sanctuaries; attack commitment; reachable and unreachable enemy gaps; dodge cancellation; half-second stagger; rolling hurtbox; directional attacks; all three combo chains and continuous blade transitions; aerial versus leg-height targeting; enemy sequence/damage tuning; one-time Will rewards and save loading; timed death, input lock and checkpoint respawn. Traversal disables enemies to isolate map reachability.
 - The previous browser milestone passed **55 original browser tests** and JavaScript syntax checks. This Unity-only character change does not change browser gameplay.
 - These checks do not measure GPU performance or verify a Web build.
 

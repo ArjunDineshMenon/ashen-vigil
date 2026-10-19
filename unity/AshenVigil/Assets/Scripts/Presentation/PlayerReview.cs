@@ -13,7 +13,7 @@ namespace AshenVigil.Unity
         double measured,last;
         int frames,slowFrames;
         float worst;
-        bool focused,done;
+        bool focused,done,rewarded,died;
         string captures;
         int captureIndex;
         public PlayerReview(GameSimulation simulation)
@@ -45,12 +45,23 @@ namespace AshenVigil.Unity
                 Application.Quit();
             }
             if(!focused&&elapsed>8){focused=true;game.Begin("dodge");game.Player.action.time=.05f;game.Player.invulnerable=0;game.Combat.Receive("native-review",10,1);game.Player.invulnerable=30;}
-            if(captures!=null&&captureIndex<3&&elapsed>(captureIndex==0?3.5:captureIndex==1?8.3:13.5))
+            if(!rewarded&&elapsed>11.4)
+            {
+                rewarded=true;Place();var z=game.Combat.Enemies[0];z.x=game.Player.x+50;z.y=game.Player.Feet-z.h;z.health=1;
+                game.Player.facing=1;game.Begin("swing");game.Player.action.time=.24f;
+                // Exercise the real blade -> death -> evaporation -> Will path without touching saves.
+                game.Combat.Update(1f/120);
+            }
+            if(!died&&elapsed>16)
+            {died=true;game.State.checkpoint="spawn-flame";game.Player.invulnerable=0;game.Damage(100);}
+            double[] moments={3.5,8.3,12.8,16.9,18.1,19.4};
+            if(captures!=null&&captureIndex<moments.Length&&elapsed>moments[captureIndex])
             {ScreenCapture.CaptureScreenshot(Path.Combine(captures,"native-"+captureIndex+".png"));captureIndex++;}
-            if(game.Player.x>3010||game.Player.x<2370||game.Player.y>700)Place();
+            if(!died&&(game.Player.x>3010||game.Player.x<2370||game.Player.y>700))Place();
             int phase=(int)(elapsed*60)%360;
             return new Controls{right=phase<160,left=phase>=180&&phase<330,sprint=phase<65,
-                jump=phase==55||phase==72,attack=phase%45==0,dash=phase==260};
+                up=phase>=80&&phase<180,down=phase>=180&&phase<260,
+                jump=phase==55||phase==72,attack=phase%8==0,dash=phase==260};
         }
     }
 }
