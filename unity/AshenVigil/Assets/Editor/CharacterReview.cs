@@ -73,6 +73,33 @@ namespace AshenVigil.Unity.Editor
                 Write(cam,Path.Combine(output,"settled-stop-"+face+".png"),960,960);
             }
             Debug.Log("STOP_POSE_CHECK_PASSED: upright recovery in both directions");
+            var comboGame=new GameSimulation(data);
+            comboGame.State.inventory.Add("rusted-sword");comboGame.State.equipped.sword="rusted-sword";comboGame.State.will=100;
+            comboGame.Combat.Enemies.Clear();comboGame.Solids.Clear();comboGame.Solids.Add(new Surface{x=-1000,y=0,w=3000,h=500});
+            comboGame.Player=new Body{x=-18,grounded=true};comboGame.Player.y=-comboGame.Player.h;
+            comboGame.Update(1f/60,new Controls{special=true});
+            cam.orthographicSize=.95f;cam.transform.position=new Vector3(0,.65f,-6);
+            for(int frame=0;frame<20;frame++)knight.Traveler(comboGame);
+            Write(cam,Path.Combine(output,"empowered-ready.png"),960,960);
+            bool finisher=false;var stages=new System.Collections.Generic.HashSet<string>();
+            for(int frame=0;frame<160;frame++)
+            {
+                comboGame.Update(1f/60,new Controls{attack=!finisher&&frame%7==0});
+                var action=comboGame.Player.action;
+                if(action!=null&&action.combo==2)finisher=true;
+                knight.Traveler(comboGame);cam.transform.position=new Vector3(comboGame.Player.Center*.01f,.65f,-6);
+                if(action!=null&&action.kind=="swing")
+                {
+                    var move=SwordMotion.Get(action);
+                    string stage=action.time<move.windup?"windup":action.time<move.windup+move.active?"strike":"recover";
+                    string key="combo-"+action.combo+"-"+stage;
+                    if(action.time>(stage=="windup"?.12f:stage=="strike"?move.windup+.06f:move.windup+move.active+.08f)&&stages.Add(key))
+                        Write(cam,Path.Combine(output,key+".png"),960,960);
+                }
+            }
+            if(!finisher||!comboGame.Player.grounded)throw new Exception("Rendered combo did not complete its jump and landing");
+            Write(cam,Path.Combine(output,"combo-landed.png"),960,960);
+            Debug.Log("COMBO_RENDER_CHECK_PASSED: two cuts, physical jump and landing, empowerment");
             UnityEngine.Object.DestroyImmediate(root);UnityEngine.Object.DestroyImmediate(cam.gameObject);
 
             root=new GameObject("Graveyard review");var world=new WorldView(root.transform,art,game);knight=new KnightView(root.transform,geometry,art,"Knight");

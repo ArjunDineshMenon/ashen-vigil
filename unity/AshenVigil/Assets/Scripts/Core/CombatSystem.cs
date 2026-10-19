@@ -62,8 +62,8 @@ namespace AshenVigil.Core
         public static Strike? Blade(Body p)
         {
             var a=p.action;if(!SwordMotion.Active(a))return null;
-            float angle=SwordMotion.Angle(a),reach=SwordMotion.Get(a).reach,height=SwordMotion.OriginHeight(p);
-            return new Strike{x=p.Center,y=p.Feet-height,ex=p.Center+Maths.Cos(angle)*reach*a.facing,ey=p.Feet-height+Maths.Sin(angle)*reach,pad=7};
+            float angle=SwordMotion.Angle(a),reach=SwordMotion.Get(a).reach;var origin=SwordMotion.Origin(p);
+            return new Strike{x=origin.x,y=origin.y,ex=origin.x+Maths.Cos(angle)*reach*a.facing,ey=origin.y+Maths.Sin(angle)*reach,pad=7};
         }
         public static Strike? EnemyStrike(Enemy z)
         {
@@ -106,7 +106,7 @@ namespace AshenVigil.Core
             if(game.Dead)return;
             if(blade.HasValue)foreach(var z in Enemies)
                 if(!z.dead&&!p.action.hits.Contains(z.id)&&Hits(blade.Value,z)&&!Wall(blade.Value.x,blade.Value.y,z.Center,z.y+24))
-                {p.action.hits.Add(z.id);Hurt(z,(int)((game.State.equipped.sword=="pilgrim-sword"?48:34)*SwordMotion.Get(p.action).damage),p.action.facing);}
+                {p.action.hits.Add(z.id);int damage=(int)((game.State.equipped.sword=="pilgrim-sword"?48:34)*SwordMotion.Get(p.action).damage);Hurt(z,damage*(p.action.empowered?4:1),p.action.facing);}
             foreach(var z in Enemies)
             {
                 if(z.dead){Corpse(z,dt);continue;}

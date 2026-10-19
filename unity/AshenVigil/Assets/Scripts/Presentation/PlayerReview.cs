@@ -13,7 +13,7 @@ namespace AshenVigil.Unity
         double measured,last;
         int frames,slowFrames;
         float worst;
-        bool focused,done,rewarded,died;
+        bool focused,done,rewarded,died,primed;
         string captures;
         int captureIndex;
         public PlayerReview(GameSimulation simulation)
@@ -22,6 +22,7 @@ namespace AshenVigil.Unity
             Application.runInBackground=true;
             var args=Environment.GetCommandLineArgs();for(int i=0;i<args.Length-1;i++)if(args[i]=="-vigil-capture"){captures=args[i+1];Directory.CreateDirectory(captures);}
             game.State.inventory.Add("rusted-sword");game.State.equipped.sword="rusted-sword";
+            game.State.will=100;
             Place();
         }
         void Place()
@@ -54,11 +55,16 @@ namespace AshenVigil.Unity
             }
             if(!died&&elapsed>16)
             {died=true;game.State.checkpoint="spawn-flame";game.Player.invulnerable=0;game.Damage(100);}
-            double[] moments={3.5,8.3,12.8,16.9,18.1,19.4};
+            double[] moments={.7,1.25,2.35,3.5,8.3,12.8,16.9,18.1,19.4};
             if(captures!=null&&captureIndex<moments.Length&&elapsed>moments[captureIndex])
             {ScreenCapture.CaptureScreenshot(Path.Combine(captures,"native-"+captureIndex+".png"));captureIndex++;}
             if(!died&&(game.Player.x>3010||game.Player.x<2370||game.Player.y>700))Place();
             int phase=(int)(elapsed*60)%360;
+            if(elapsed<4)
+            {
+                bool charge=!primed&&elapsed>.25;if(charge)primed=true;
+                return new Controls{special=charge,attack=elapsed>1&&elapsed<2.05&&phase%7==0};
+            }
             return new Controls{right=phase<160,left=phase>=180&&phase<330,sprint=phase<65,
                 up=phase>=80&&phase<180,down=phase>=180&&phase<260,
                 jump=phase==55||phase==72,attack=phase%8==0,dash=phase==260};

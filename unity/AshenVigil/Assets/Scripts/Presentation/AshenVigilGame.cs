@@ -88,7 +88,7 @@ namespace AshenVigil.Unity
                 var input=new Controls{left=Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow),right=Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow),
                     up=Input.GetKey(KeyCode.W)||Input.GetKey(KeyCode.UpArrow),down=Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow),
                     sprint=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift),jump=Input.GetKeyDown(KeyCode.Space),jumpRelease=Input.GetKeyUp(KeyCode.Space),
-                    dash=Input.GetKeyDown(KeyCode.K)||Input.GetKeyDown(KeyCode.L),attack=Input.GetKeyDown(KeyCode.J),interact=!closeInscription&&Input.GetKeyDown(KeyCode.E),heal=Input.GetKeyDown(KeyCode.Q)};
+                    dash=Input.GetKeyDown(KeyCode.K)||Input.GetKeyDown(KeyCode.L),attack=Input.GetKeyDown(KeyCode.J),special=Input.GetKeyDown(KeyCode.V),interact=!closeInscription&&Input.GetKeyDown(KeyCode.E),heal=Input.GetKeyDown(KeyCode.Q)};
                 if(review!=null)input=review.Next();
                 game.Update(Time.unscaledDeltaTime,input);
                 foreach(var e in game.Events)
@@ -100,6 +100,7 @@ namespace AshenVigil.Unity
                     if(e.type=="respawn"){cameraX=game.Player.Center+110;cameraY=game.Player.y-80;}
                     if(e.type=="death"){menu="";messageUntil=inscriptionUntil=0;}
                     if(e.type=="will")willPulse=.65f;
+                    if(e.type=="will-prime"||e.type=="will-empty")willPulse=.45f;
                     // Combat communicates through movement, sound and impact, without subtitles.
                     if(sound&&(e.type=="sword-swing"||e.type=="enemy-hit"||e.type=="perfect-dodge"||e.type=="arrow-shot"||e.type=="land"||e.type=="hurt"))
                     {audioSource.pitch=e.type=="hurt"?.6f:e.type=="perfect-dodge"?1.6f:1;audioSource.PlayOneShot(rustle,.5f);}
@@ -181,7 +182,7 @@ namespace AshenVigil.Unity
                 GUI.color=new Color(.24f,.25f,.30f,.96f);GUI.DrawTexture(new Rect(29,52,414,13),Texture2D.whiteTexture);
                 GUI.color=new Color(.015f,.03f,.065f,.95f);GUI.DrawTexture(new Rect(32,55,408,7),Texture2D.whiteTexture);
                 GUI.color=new Color(.12f+willPulse*.18f,.36f+willPulse*.3f,.85f);GUI.DrawTexture(new Rect(33,55,406*displayWill/100f,7),Texture2D.whiteTexture);GUI.color=Color.white;
-                GUI.Label(new Rect(30,665,1180,35),"A / D move   Shift run   Space jump   J ground   W+J sky   S+J low   K / L roll   E interact   Q heal",hudStyle);
+                GUI.Label(new Rect(30,665,1180,45),"A/D move   Shift run   Space jump   J combo   W+J sky   S+J low   V empower (50 Will)   K/L roll   E interact   Q heal",hudStyle);
                 if(game.Near!=null)GUI.Label(new Rect(450,612,600,35),"E · "+Prompt(game.Near),hudStyle);
                 if(Time.unscaledTime<messageUntil)
                 {GUI.DrawTexture(new Rect(360,105,560,76),parchment,ScaleMode.StretchToFill);GUI.Label(new Rect(382,120,516,50),message,bodyStyle);}

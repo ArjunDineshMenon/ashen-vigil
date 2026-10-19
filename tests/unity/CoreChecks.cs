@@ -68,7 +68,7 @@ static class CoreChecks
             Check("sword active window and combo",()=>{
                 var g=Fresh();Interact(g,"watchman-chest");g.Update(1f/60,new Controls{attack=true});
                 Assert(g.Player.action.kind=="swing"&&!CombatSystem.Blade(g.Player).HasValue,"Windup");
-                Tick(g,11,new Controls());Assert(CombatSystem.Blade(g.Player).HasValue,"Active blade");
+                Tick(g,13,new Controls());Assert(CombatSystem.Blade(g.Player).HasValue,"Active blade");
                 g.Update(1f/60,new Controls{attack=true});Tick(g,23,new Controls());Assert(g.Player.action!=null&&g.Player.action.combo==1,"Queued return stroke");
             });
             Check("cape constraints remain finite during movement",()=>{
@@ -255,8 +255,53 @@ static class CoreChecks
                 Tick(g,49,new Controls());Assert(!g.Dead&&g.State.health==100&&Math.Abs(g.Player.x-590)<1&&g.State.will==37,"Checkpoint respawn wrong");
                 g.Player.y=world.height+10;Tick(g,1,new Controls());Assert(g.Dead&&g.State.deaths==2,"Falling bypassed death flow");
             });
+            Check("ground combo ends in one physical jump and landing, cancellable by dodge",()=>{
+                var g=Fresh();g.Combat.Enemies.Clear();Interact(g,"watchman-chest");
+                g.Solids.Clear();g.Solids.Add(new Surface{x=4800,y=640,w=1200,h=500});g.Player.x=5000;g.Player.y=640-g.Player.h;
+                bool airborne=false,landed=false,descendingStrike=false;int jumps=0;float highest=640;
+                for(int f=0;f<180;f++)
+                {
+                    g.Update(1f/60,new Controls{attack=f%7==0});
+                    foreach(var e in g.Events)if(e.type=="jump")jumps++;g.Events.Clear();
+                    var a=g.Player.action;if(a!=null&&a.move==2)
+                    {airborne|=!g.Player.grounded;highest=Math.Min(highest,g.Player.Feet);landed|=airborne&&g.Player.grounded;descendingStrike|=g.Player.vy>0&&SwordMotion.Active(a);}
+                    if(landed&&g.Player.action==null)break;
+                }
+                Assert(jumps==1&&airborne&&landed&&highest<610&&descendingStrike,"Finisher is not one real jumping downstroke");
+                g.Begin("swing",2);Tick(g,13,new Controls());Assert(!g.Player.grounded,"Finisher failed to launch");
+                g.Update(1f/120,new Controls{dash=true});Assert(g.Player.action==null&&g.Player.dash>0,"Dodge could not cancel jumping finisher");
+            });
+            Check("V reserves exactly 50 Will and empowers only the next attack",()=>{
+                var g=Fresh();g.Combat.Enemies.Clear();Interact(g,"watchman-chest");g.State.will=100;
+                g.Update(1f/120,new Controls{special=true});Assert(g.State.will==50&&g.Player.specialReady,"Prime failed");
+                g.Update(1f/120,new Controls{special=true});Assert(g.State.will==50,"Repeated prime charged twice");
+                g.Update(1f/120,new Controls{attack=true});Assert(g.Player.action.empowered&&!g.Player.specialReady,"Primed charge not transferred");
+                Tick(g,8,new Controls());g.Update(1f/120,new Controls{attack=true});
+                for(int f=0;f<100&&g.Player.action.combo==0;f++)Tick(g,1,new Controls());
+                Assert(g.Player.action.combo==1&&!g.Player.action.empowered,"Charge leaked into next combo strike");
+                g.State.will=49;g.PrimeSpecial();Assert(!g.Player.specialReady&&g.State.will==49,"Insufficient Will was accepted");
+                g.State.will=50;g.PrimeSpecial();Assert(!g.Player.action.empowered&&g.Player.specialReady,"V changed an already running attack");
+                g.Damage(8);Assert(!g.Player.specialReady,"Stagger retained a primed charge");
+                g.State.will=50;g.Player.stagger=0;g.PrimeSpecial();g.Die();Assert(!g.Player.specialReady,"Death retained a primed charge");
+            });
+            Check("empowered blade deals exactly four times normal damage and hits once per target",()=>{
+                for(int move=0;move<SwordMotion.Moves.Length;move++)
+                {
+                    int normal=MeasureSwordDamage(move,false),special=MeasureSwordDamage(move,true);
+                    Assert(normal>0&&special==normal*4,"Incorrect 4x multiplier on move "+move);
+                }
+            });
             Console.WriteLine(passed+" C# core checks passed. Unity rendering and Web builds require the Editor.");return 0;
         }
         catch(Exception e){Console.Error.WriteLine(e);return 1;}
+    }
+    static int MeasureSwordDamage(int move,bool empowered)
+    {
+        var g=Fresh();g.Combat.Enemies.Clear();g.Solids.Clear();g.State.equipped.sword="rusted-sword";
+        g.Player.x=5000;g.Player.y=500;g.Begin("swing");var a=g.Player.action;a.move=move;a.empowered=empowered;
+        a.time=SwordMotion.Get(a).windup+SwordMotion.Get(a).active*.5f;
+        var z=new Enemy{id="damage-target",type="fist",x=4900,y=350,w=300,h=300,health=10000,maxHealth=10000,home=4900};g.Combat.Enemies.Add(z);
+        g.Combat.Update(1f/120);int damage=10000-(int)z.health;
+        g.Combat.Update(1f/120);Assert(10000-(int)z.health==damage,"Same strike damaged a target twice");return damage;
     }
 }

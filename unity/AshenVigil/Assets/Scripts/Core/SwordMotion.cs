@@ -14,9 +14,9 @@ namespace AshenVigil.Core
     public static class SwordMotion
     {
         public static readonly SwordMove[] Moves={
-            new SwordMove("cross-cut",.17f,.14f,.23f,.45f,-.75f,.55f,84,1,100,.60f,.02f,24),
-            new SwordMove("return-cut",.16f,.16f,.20f,.45f,.65f,-.65f,88,1.12f,85,.57f,.03f,-26),
-            new SwordMove("driving-cleave",.25f,.19f,.34f,.45f,-1.0f,.85f,98,1.45f,150,.60f,.06f,42),
+            new SwordMove("cross-cut",.20f,.18f,.26f,.45f,-1.15f,.95f,84,1,125,.60f,.07f,52),
+            new SwordMove("return-cut",.19f,.18f,.24f,.45f,1.1f,-1.05f,88,1.12f,110,.57f,.08f,-56),
+            new SwordMove("leaping-cleave",.43f,.24f,.42f,.45f,-1.85f,1.35f,106,1.45f,145,.60f,.05f,38),
             new SwordMove("rising-guard",.23f,.19f,.24f,.45f,-.30f,-2.4f,100,1.05f,45,.76f,0,-20),
             new SwordMove("ankle-cut",.22f,.17f,.25f,.45f,-.20f,.28f,91,1,80,.28f,.17f,24),
             new SwordMove("air-cut",.14f,.18f,.23f,.45f,-1.9f,1.3f,86,1.1f,0),
@@ -44,6 +44,21 @@ namespace AshenVigil.Core
             if(a.time<m.windup)return -Ease(a.time/m.windup)*.55f;
             if(a.time<m.windup+m.active)return Maths.Lerp(-.55f,1,Ease((a.time-m.windup)/m.active));
             return 1-Ease((a.time-m.windup-m.active)/m.recovery);
+        }
+        public static bool Leap(ActionState a){return a!=null&&a.kind=="swing"&&a.move==2;}
+        // The hilt travels with the weight transfer instead of rotating about a fixed wrist point.
+        public static Point Origin(Body p)
+        {
+            var a=p.action;float effort=Effort(a),x=0;
+            if(a!=null&&a.kind=="swing")x=p.h*(.04f+effort*.13f);
+            int face=a!=null?a.facing:p.facing;
+            return new Point(p.Center+face*x,p.Feet-OriginHeight(p));
+        }
+        public static float Compression(ActionState a)
+        {
+            if(a==null||a.kind!="swing")return 0;
+            if(Leap(a)&&!a.launched)return .16f*Ease(a.time/.16f);
+            return Get(a).crouch*(.6f+Math.Abs(Effort(a))*.4f);
         }
         public static float OriginHeight(Body p){return p.h*(p.action!=null&&p.action.kind=="swing"?Get(p.action).height:.60f);}
     }

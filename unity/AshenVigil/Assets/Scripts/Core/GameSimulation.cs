@@ -20,6 +20,7 @@ namespace AshenVigil.Core
         public const float DeathReveal=1.8f,DeathBlackout=1f;
         public const float RollDuration=.44f;
         public const float FocusRate=.45f;
+        public const int SpecialCost=50;
         // Real-time duration: slowing the simulation must not extend itself indefinitely.
         public float FocusRemaining;
         public float SimulationRate {get{return FocusRemaining>0?FocusRate:1;}}
@@ -71,6 +72,7 @@ namespace AshenVigil.Core
         public void Begin(string kind,int combo=0)
         {
             Player.action=new ActionState{kind=kind,facing=Player.facing,combo=combo,move=combo};Player.buffer=0;
+            if(kind=="swing"&&Player.specialReady){Player.action.empowered=true;Player.specialReady=false;}
             Emit(kind=="rest"?"rest-start":kind);
         }
         public void ClearInput(){accumulator=0;pending=new Controls();}
@@ -86,7 +88,7 @@ namespace AshenVigil.Core
                 return;
             }
             pending.jump|=input.jump;pending.jumpRelease|=input.jumpRelease;pending.dash|=input.dash;
-            pending.attack|=input.attack;pending.interact|=input.interact;pending.heal|=input.heal;
+            pending.attack|=input.attack;pending.interact|=input.interact;pending.heal|=input.heal;pending.special|=input.special;
             float elapsed=Math.Min(dt,.1f);
             float slow=Math.Min(elapsed,FocusRemaining);
             accumulator+=slow*FocusRate+(elapsed-slow);
@@ -95,7 +97,7 @@ namespace AshenVigil.Core
             while(accumulator+1e-10>=tick)
             {
                 input.jump=pending.jump;input.jumpRelease=pending.jumpRelease;input.dash=pending.dash;
-                input.attack=pending.attack;input.interact=pending.interact;input.heal=pending.heal;
+                input.attack=pending.attack;input.interact=pending.interact;input.heal=pending.heal;input.special=pending.special;
                 Step((float)tick,input);pending=new Controls();input.ClearEdges();accumulator-=tick;
                 if(Dead){accumulator=0;break;}
             }
@@ -109,6 +111,11 @@ namespace AshenVigil.Core
                 if(a.kind=="swing")
                 {
                     var move=SwordMotion.Get(a);
+                    if(SwordMotion.Leap(a)&&!a.launched&&a.time>=.16f&&p.grounded&&a.time<move.windup)
+                    {
+                        a.launched=true;p.vy=-410;p.vx=a.facing*160;p.grounded=false;p.jumps=Math.Max(1,p.jumps);
+                        p.coyote=p.buffer=0;Emit("jump");
+                    }
                     if(input.attack&&SwordMotion.CanChain(a)&&a.time>=.06f)a.queued=true;
                     if(!a.struck&&a.time>=move.windup){a.struck=true;Emit("sword-swing");}
                     if(a.time>=(a.queued?move.windup+move.active+move.recovery*.55f:move.Duration))
@@ -145,6 +152,7 @@ namespace AshenVigil.Core
                 if(p.grounded)Begin("dodge");else{p.dash=.17f;p.airDashed=true;}
                 p.dashCooldown=.52f;dodgeStarted=true;input.attack=false;Emit("dash");
             }
+            if(input.special)PrimeSpecial();
             AdvanceAction(dt,input);bool locked=p.action!=null;
             if(locked)
             {
@@ -171,7 +179,7 @@ namespace AshenVigil.Core
                 bool first=p.coyote>0||p.climbing;p.vy=first?-655:-610;p.jumps=first?1:2;
                 p.buffer=p.coyote=0;p.grounded=p.climbing=false;Emit("jump");
             }
-            if(input.jumpRelease&&p.vy< -230)p.vy*=.52f;
+            if(input.jumpRelease&&p.vy< -230&&!locked)p.vy*=.52f;
             if(!p.climbing)
             {
                 if(p.action!=null&&p.action.kind=="dodge")
@@ -182,6 +190,7 @@ namespace AshenVigil.Core
                     int dir=(input.right?1:0)-(input.left?1:0);
                     float scale=p.action!=null&&p.action.kind=="swing"?(p.grounded?.26f:.9f):1;
                     float target=dir*(input.sprint?445:105)*scale;
+                    if(SwordMotion.Leap(p.action)&&p.action.launched&&!p.grounded)target=p.action.facing*160;
                     float accel=p.stagger>0?480:p.grounded?(dir==0||Math.Sign(p.vx)!=dir?2100:1900):1350;
                     p.vx+=Maths.Clamp(target-p.vx,-accel*dt,accel*dt);
                     if(p.action!=null&&p.action.kind=="swing"&&SwordMotion.Active(p.action)&&p.grounded)
@@ -297,7 +306,7 @@ namespace AshenVigil.Core
         public void Damage(int amount,int direction=0)
         {
             if(Dead||Player.invulnerable>0)return;
-            Player.action=null;Player.dash=0;Player.stagger=.5f;Player.hurtDirection=direction==0?-Player.facing:direction;
+            Player.action=null;Player.specialReady=false;Player.dash=0;Player.stagger=.5f;Player.hurtDirection=direction==0?-Player.facing:direction;
             Player.weave=0;Player.weaveAttack=null;EndFocus();State.health=Math.Max(0,State.health-amount);Player.invulnerable=.8f;Emit("hurt");
             if(State.health<=0)Die();
         }
@@ -305,11 +314,17 @@ namespace AshenVigil.Core
         {
             if(Dead)return;
             Dead=true;DeathTime=0;State.health=0;State.deaths++;EndFocus();Near=null;
-            Player.action=null;Player.vx=Player.vy=Player.knockback=Player.dash=0;Player.stagger=0;
+            Player.action=null;Player.specialReady=false;Player.vx=Player.vy=Player.knockback=Player.dash=0;Player.stagger=0;
             pending=new Controls();Emit("death");
         }
         public void CollectWill(int amount)
         {State.will=(int)Maths.Clamp(State.will+Math.Max(0,amount),0,100);Emit("will");Emit("save");}
+        public void PrimeSpecial()
+        {
+            if(Dead||Player.specialReady||Player.stagger>0||string.IsNullOrEmpty(State.equipped.sword))return;
+            if(State.will<SpecialCost){Emit("will-empty");return;}
+            State.will-=SpecialCost;Player.specialReady=true;Emit("will-prime");Emit("save");
+        }
         public void Heal()
         {
             if(State.heals<=0){Emit("message","No healing draughts. Rest at a flame.");return;}

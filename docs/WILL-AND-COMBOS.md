@@ -1,5 +1,7 @@
 # Weight, combos and Will
 
+Historical delivery notes. The later [milestone 1 combat upgrade](BOSS-STORY-MILESTONES.md) adds a physical jumping finisher and V-powered attacks; its validation supersedes the counts below.
+
 19 October 2026, Unity/C# app. The supplied armor and original zombie textures are retained.
 
 The knight now finishes the trailing step when stopping and plants both feet beneath the body. Running lean, braking compression, shoulder rotation and hip height blend toward a balanced idle stance. Locomotion arms retain the forward/backward motion from the previous correction. A new player body after respawn clears old stance and trail state.

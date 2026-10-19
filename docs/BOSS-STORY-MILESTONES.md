@@ -1,0 +1,28 @@
+# Beyond the sealed road — delivery milestones
+
+Requested 19 October 2026. Complete and validate one milestone at a time. The current delivery is milestone 1; the boss and new region are planned work.
+
+| Milestone | Deliverable | Acceptance |
+| --- | --- | --- |
+| 1 — Knight combat | Two full-body slashes followed by a physical jumping cleave. V reserves 50 Will for one blue, empowered attack at 4× its normal damage. Retain sky and low combo families. | Feet brace; hips/shoulders turn; both hands drive the sword. Finisher leaves and lands on collision terrain. Empowerment applies to exactly one strike, including directional attacks. Existing map and dodge behavior pass. |
+| 2 — Gatekeeper encounter | Open the route beyond the seal. Build an original skeletal, tentacled boss informed by the supplied Amalgalich reference. Five readable base spell patterns: aimed cursed bolts, bone eruptions, a spectral tentacle sweep, a suction ritual and falling embers. Add encounter trigger, arena gate, boss health and victory state. | Each attack has an anticipation cue, committed attack phase, dodge opportunity and recovery. A complete first-phase encounter is playable. |
+| 3 — Enraged transformation | At half health, suspend combat for a mana-gathering cutscene. Transform the boss silhouette/effects; increase spell damage, movement speed and pursuit. Lock the player into the arena during the encounter, with readable aimed attacks. | Transformation triggers once, resumes combat cleanly and supports skipping. Inputs/camera/animation are handed between cutscene and gameplay without conflict. |
+| 4 — Defeat and wizard | Boss defeat sequence for the knight: tentacle impalement, dimensional portal, transport and awakening. Introduce a wizard who grants a better sword and armor. | Boss defeat overrides ordinary flame respawn only in this encounter. Story progress and rewards persist; skipping cannot duplicate rewards or trap control. |
+| 5 — Lava dungeon | A gothic dungeon beyond the portal with lava hazards, stronger lava undead, better loot and more healing. | Full traversal, combat, checkpoints, rewards and return/load behavior work in the Windows app. |
+
+## Milestone 1 decisions
+
+Press V with a sword equipped and at least 50 Will to reserve the charge. Pressing V again while charged costs nothing. The blade glows blue while ready, and the next attack consumes the charge whether it hits or misses. Charging during an existing swing prepares the following swing; it does not change an attack already in progress. Each target can take damage once from a strike. The multiplier is exactly four times the normal rounded damage for that move and equipped sword.
+
+An armed charge survives walking and dodging. Taking damage or dying dissipates it. Will is paid at activation and is not refunded when an attack is missed or interrupted. The reserved charge is transient; it is not restored after loading a save. There are no routine attack captions.
+
+The regular chain is cross-cut → return-cut → leaping cleave. The finisher compresses before launch, uses the existing gravity/terrain collision, then brings the blade down during descent and landing. Dodge cancellation remains available. Sky and low combos keep their targeting and now use the same body-driven hilt motion and two-hand grip.
+
+## Validation record
+
+28 core checks pass, including the existing full eight-area route, all combo families, a single real finisher jump and landing, dodge cancellation, charging cost/lifetime and exact 4× damage across every sword move. Unity 6000.3.26f1 compiled and built the Windows app successfully. Editor camera renders sampled all three strikes, preparation/recovery, blue charge, and upright stopping in both directions. The native 20-second no-save review exercised empowerment, the jumping combo, traversal, perfect dodge, undead evaporation, death and checkpoint return. At 1366×768 it measured 143.8 fps average, 15.7 ms worst frame and zero frames over 33 ms after warmup on an NVIDIA GeForce RTX 3050 Laptop GPU. This short smoke test does not establish integrated-graphics performance or final animation quality. No runtime exceptions were logged.
+
+
+![Empowered slash in the Windows app](previews/empowered-slash.png)
+
+![Jumping cleave in the Windows app](previews/jumping-cleave.png)

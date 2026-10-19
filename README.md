@@ -6,7 +6,7 @@ The full graveyard includes traversal, relics, rest points and nine undead encou
 
 ## Unity / C# migration
 
-The Unity project is in **`unity/AshenVigil`**. It uses the supplied textured rusty armor, three directional combo chains, taller textured undead with distinct attack sequences, purple perfect rolls, Will collection and a timed death/checkpoint transition. See [Unity setup and verification](unity/README.md) for opening the scene and building the Windows app. Its C# simulation passes 25 checks, including the eight-area route with encounters disabled. The existing browser prototype below remains available independently; these upgrades are in Unity.
+The Unity project is in **`unity/AshenVigil`**. It uses the supplied textured rusty armor, three directional combo chains, taller textured undead with distinct attack sequences, purple perfect rolls, Will-powered sword attacks and a timed death/checkpoint transition. The regular J chain now uses two full-body slashes followed by a physical jumping cleave; V spends 50 Will to empower the next attack for 4× damage. See the [five delivery milestones](docs/BOSS-STORY-MILESTONES.md). See [Unity setup and verification](unity/README.md) for opening the scene and building the Windows app. Its C# simulation passes 28 checks, including the eight-area route with encounters disabled. The existing browser prototype below remains available independently; these upgrades are in Unity.
 
 ## Run
 

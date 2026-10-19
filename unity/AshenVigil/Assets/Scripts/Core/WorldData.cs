@@ -77,22 +77,22 @@ namespace AshenVigil.Core
     }
     public struct Controls
     {
-        public bool left,right,up,down,sprint,jump,jumpRelease,dash,attack,interact,heal;
-        public void ClearEdges(){jump=jumpRelease=dash=attack=interact=heal=false;}
+        public bool left,right,up,down,sprint,jump,jumpRelease,dash,attack,interact,heal,special;
+        public void ClearEdges(){jump=jumpRelease=dash=attack=interact=heal=special=false;}
     }
     public class ActionState
     {
         public string kind,name;
         public float time,entryAngle=.45f;
         public int facing,combo,move,family;
-        public bool queued,struck,restored,perfectUsed;
+        public bool queued,struck,restored,perfectUsed,launched,empowered;
         public HashSet<string> hits=new HashSet<string>();
     }
     public class Body
     {
         public float x,y,w=32,h=74,vx,vy,coyote,buffer,dash,dashCooldown,drop,actionCooldown,invulnerable,knockback,phase,lean,land;
         public int facing=1,jumps;
-        public bool grounded=true,climbing,airDashed;
+        public bool grounded=true,climbing,airDashed,specialReady;
         public ActionState action;
         public string weaveAttack;
         public float weave,stagger;
