@@ -58,7 +58,7 @@ namespace AshenVigil.Unity.Editor
             PrepareFirstImport();
             if(!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL,BuildTarget.WebGL))
             {EditorUtility.DisplayDialog("Web support is missing","In Unity Hub, add WebGL Build Support to this Editor installation.","OK");return;}
-            if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+            if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
             if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.WebGL)
             {
                 EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.WebGL,BuildTarget.WebGL);
@@ -83,21 +83,21 @@ namespace AshenVigil.Unity.Editor
                 EditorUtility.DisplayDialog("Windows build support is missing","Add Windows Build Support (Mono) to this Editor from Unity Hub, then try again.","OK");
                 return;
             }
-            if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+            if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
             if(EditorUserBuildSettings.activeBuildTarget!=target)
             {
                 EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone,target);
                 Debug.Log("Switching to Windows 64-bit. Wait for Unity to finish importing and compiling, then choose Ashen Vigil > Build Windows App again.");
                 return;
             }
-            string output=Path.GetFullPath(Path.Combine(Application.dataPath,"../Builds/Windows/AshenVigil.exe"));
+            string output=Path.GetFullPath(CharacterReview.Argument("-vigilOutput",Path.Combine(Application.dataPath,"../Builds/Windows/AshenVigil.exe")));
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes=new[]{ScenePath},locationPathName=output,target=target,options=BuildOptions.None
             });
-            if(report.summary.result==BuildResult.Succeeded)EditorUtility.RevealInFinder(output);
-            else Debug.LogError("Windows app build failed. Read the first error in the Unity Console.");
+            if(report.summary.result==BuildResult.Succeeded){Debug.Log("WINDOWS_BUILD_COMPLETE: "+output);if(!Application.isBatchMode)EditorUtility.RevealInFinder(output);}
+            else throw new UnityEditor.Build.BuildFailedException("Windows app build failed. Read the first error in the Unity Console.");
         }
     }
 }

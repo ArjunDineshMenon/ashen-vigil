@@ -3,7 +3,7 @@ namespace AshenVigil.Core
 {
     public struct BodyPose
     {
-        public float rest,lean,roll;
+        public float rest,lean,roll,referenceHeight;
         public Point hip;
         public int facing;
         public static Point Rotate(Point p,float angle)
@@ -11,7 +11,8 @@ namespace AshenVigil.Core
         public Point World(Body p,Point local)
         {
             if(roll!=0){local.y+=20;local=Rotate(local,roll);local.y-=20;}
-            return new Point(p.Center+local.x*facing,p.Feet+local.y);
+            float size=p.h/(referenceHeight>0?referenceHeight:54);
+            return new Point(p.Center+local.x*facing*size,p.Feet+local.y*size);
         }
         public Point Torso(Point local)
         {var q=Rotate(local,lean);return new Point(hip.x+q.x,hip.y+q.y);}
@@ -20,13 +21,13 @@ namespace AshenVigil.Core
         {
             float rest=0;if(p.action!=null&&p.action.kind=="rest")
             {float t=p.action.time,n=Maths.Clamp(t<.65f?t/.65f:1-Math.Max(0,t-1.8f)/.65f,0,1);rest=n*n*(3-2*n);}
-            bool roll=p.action!=null&&p.action.kind=="dodge"&&p.weave<=0;
+            bool roll=p.action!=null&&p.action.kind=="dodge";
             var a=p.action;float attackLean=0;
-            if(a!=null&&a.kind=="swing")attackLean=a.time<.17f?-.2f*a.time/.17f:a.time<.30f?-.2f+.5f*(a.time-.17f)/.13f:.3f*(1-Maths.Clamp((a.time-.30f)/.23f,0,1));
-            float weave=p.weave>0?Maths.Sin((float)Math.PI*p.weave/.12f):0;
+            if(a!=null&&a.kind=="swing")attackLean=SwordMotion.Effort(a)*.28f;
+            float weave=0;
             float bob=p.grounded&&Math.Abs(p.vx)>12&&a==null?Maths.Cos(p.phase*(float)Math.PI*4)*1.3f:Maths.Sin(time*2.1f)*.45f;
             return new BodyPose{rest=rest,facing=a!=null&&a.kind=="swing"?a.facing:p.facing,
-                roll=roll?a.time/.32f*(float)Math.PI*2:0,
+                roll=roll?SwordMotion.Ease(a.time/GameSimulation.RollDuration)*(float)Math.PI*2:0,
                 hip=new Point(rest*5+weave*7,roll?-20:-27+rest*15+bob+weave*11+p.land*12),
                 lean=p.lean*p.facing+rest*.68f+(roll?.6f:0)+attackLean-weave*.6f};
         }

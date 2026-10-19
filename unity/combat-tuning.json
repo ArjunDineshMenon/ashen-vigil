@@ -1,0 +1,25 @@
+{
+  "extraEncounters": [
+    ["watchman-runner", "fist", 2700, 640],
+    ["recovery-hollow", "fist", 3850, 850],
+    ["recovery-cleaver", "axe", 4850, 850],
+    ["grounds-runner-west", "fist", 6880, 640],
+    ["grounds-runner-east", "fist", 7380, 640],
+    ["crypt-warden", "axe", 6600, 840],
+    ["balcony-hollow", "fist", 8040, 185],
+    ["ossuary-runner-west", "fist", 9850, 1185],
+    ["ossuary-runner-east", "fist", 11020, 1260],
+    ["ossuary-exit-hunter", "bow", 12350, 1420],
+    ["hall-runner-west", "fist", 14180, 1460],
+    ["hall-runner-east", "fist", 15950, 1460],
+    ["seal-warden", "axe", 17220, 1460]
+  ],
+  "moves": {
+    "jab": {"windup":0.42,"active":0.14,"recovery":0.46,"reach":58,"damage":16,"lunge":115},
+    "lunge": {"windup":0.62,"active":0.20,"recovery":0.64,"reach":66,"damage":23,"lunge":290},
+    "cleave": {"windup":0.78,"active":0.20,"recovery":0.76,"reach":96,"damage":32,"lunge":95},
+    "sweep": {"windup":0.58,"active":0.22,"recovery":0.66,"reach":98,"damage":26,"lunge":135},
+    "shot": {"windup":0.95,"active":0.05,"recovery":0.85,"reach":760,"damage":22,"lunge":0},
+    "shove": {"windup":0.43,"active":0.16,"recovery":0.58,"reach":54,"damage":15,"lunge":110}
+  }
+}

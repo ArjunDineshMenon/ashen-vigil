@@ -84,18 +84,19 @@ namespace AshenVigil.Core
     {
         public string kind,name;
         public float time;
-        public int facing,combo;
+        public int facing,combo,move;
         public bool queued,struck,restored,perfectUsed;
         public HashSet<string> hits=new HashSet<string>();
     }
     public class Body
     {
-        public float x,y,w=26,h=54,vx,vy,coyote,buffer,dash,dashCooldown,drop,actionCooldown,invulnerable,knockback,phase,lean,land;
+        public float x,y,w=32,h=74,vx,vy,coyote,buffer,dash,dashCooldown,drop,actionCooldown,invulnerable,knockback,phase,lean,land;
         public int facing=1,jumps;
         public bool grounded=true,climbing,airDashed;
         public ActionState action;
         public string weaveAttack;
-        public float weave;
+        public float weave,stagger;
+        public int hurtDirection;
         public float Feet {get{return y+h;}}
         public float Center {get{return x+w/2;}}
     }

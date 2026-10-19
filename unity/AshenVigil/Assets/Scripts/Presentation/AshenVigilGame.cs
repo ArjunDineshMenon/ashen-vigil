@@ -11,7 +11,8 @@ namespace AshenVigil.Unity
         GameSimulation game;
         ArtLibrary art;
         WorldView world;
-        ActorView traveler;
+        KnightView traveler;
+        CharacterGeometry characters;
         readonly List<ActorView> enemies=new List<ActorView>();
         readonly List<SpriteRenderer> arrows=new List<SpriteRenderer>();
         Camera view;
@@ -21,8 +22,12 @@ namespace AshenVigil.Unity
         GUIStyle titleStyle,bodyStyle,buttonStyle,hudStyle;
         string menu="title",message="",readTitle="",readText="",failure;
         float messageUntil,cameraX,cameraY;
+        string inscriptionTitle="",inscriptionText="";
+        float inscriptionUntil;
         int selection;
         bool low,sound;
+        bool reviewing;
+        PlayerReview review;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -34,18 +39,20 @@ namespace AshenVigil.Unity
             try
             {
                 Application.targetFrameRate=60;QualitySettings.vSyncCount=1;
+                reviewing=Array.IndexOf(Environment.GetCommandLineArgs(),"-vigil-review")>=0;
                 low=PlayerPrefs.GetInt("ashen-vigil-unity-low",0)==1;
-                art=new ArtLibrary();parchment=Resources.Load<Texture2D>("Art/parchment");leather=Resources.Load<Texture2D>("Art/leather");
+                art=new ArtLibrary();characters=new CharacterGeometry();parchment=Resources.Load<Texture2D>("Art/parchment");leather=Resources.Load<Texture2D>("Art/leather");
                 var cameraObject=new GameObject("Graveyard Camera");cameraObject.transform.SetParent(transform);
-                view=cameraObject.AddComponent<Camera>();view.orthographic=true;view.orthographicSize=3.6f;view.clearFlags=CameraClearFlags.SolidColor;view.backgroundColor=new Color(.025f,.04f,.055f);
+                view=cameraObject.AddComponent<Camera>();view.orthographic=true;view.orthographicSize=2.8f;view.clearFlags=CameraClearFlags.SolidColor;view.backgroundColor=new Color(.025f,.04f,.055f);
                 view.nearClipPlane=.01f;view.farClipPlane=50;cameraObject.AddComponent<AudioListener>();
                 audioSource=gameObject.AddComponent<AudioSource>();audioSource.playOnAwake=false;
                 var samples=new float[6615];var random=new System.Random(41);
                 for(int i=0;i<samples.Length;i++)samples[i]=(float)(random.NextDouble()*2-1)*Mathf.Pow(1-i/(float)samples.Length,3)*.15f;
                 rustle=AudioClip.Create("Cloth and steel",samples.Length,1,44100,false);rustle.SetData(samples,0);
                 SaveData save=null;
-                try{if(PlayerPrefs.HasKey(SaveKey))save=JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(SaveKey));}catch(Exception e){Debug.LogWarning("Save could not be read: "+e.Message);}
+                try{if(!reviewing&&PlayerPrefs.HasKey(SaveKey))save=JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(SaveKey));}catch(Exception e){Debug.LogWarning("Save could not be read: "+e.Message);}
                 StartWorld(save);
+                if(reviewing){review=new PlayerReview(game);menu="";}
             }
             catch(Exception e){failure="The graveyard could not be opened.\n"+e.Message;Debug.LogException(e);}
         }
@@ -56,8 +63,8 @@ namespace AshenVigil.Unity
             foreach(var a in arrows)Destroy(a.gameObject);arrows.Clear();
             var data=Resources.Load<TextAsset>("World/graveyard");if(data==null)throw new InvalidOperationException("World/graveyard.json is missing.");
             game=new GameSimulation(JsonUtility.FromJson<WorldData>(data.text),state);
-            world=new WorldView(transform,art,game);traveler=new ActorView(transform,art,"Traveler",180);
-            foreach(var z in game.Combat.Enemies)enemies.Add(new ActorView(transform,art,z.id,150));
+            world=new WorldView(transform,art,game);traveler=new KnightView(transform,characters,art,"Knight");
+            foreach(var z in game.Combat.Enemies)enemies.Add(new ActorView(transform,art,z.id,160));
             for(int i=0;i<24;i++)arrows.Add(art.Create(transform,"Arrow "+i,"arrow",190));
             cameraX=game.Player.Center+110;cameraY=game.Player.y-80;
         }
@@ -65,7 +72,9 @@ namespace AshenVigil.Unity
         {
             if(game==null||failure!=null)return;
             if(Input.GetKeyDown(KeyCode.O))sound=!sound;
-            if(Input.GetKeyDown(KeyCode.Escape))SetMenu(menu==""?"pause":menu=="title"?"title":"");
+            bool closeInscription=inscriptionUntil>Time.unscaledTime&&(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.E));
+            if(closeInscription)inscriptionUntil=0;
+            else if(Input.GetKeyDown(KeyCode.Escape))SetMenu(menu==""?"pause":menu=="title"?"title":"");
             if(menu=="")
             {
                 if(Input.GetKeyDown(KeyCode.I))SetMenu("inventory");
@@ -77,12 +86,14 @@ namespace AshenVigil.Unity
                 var input=new Controls{left=Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow),right=Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow),
                     up=Input.GetKey(KeyCode.W)||Input.GetKey(KeyCode.UpArrow),down=Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow),
                     sprint=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift),jump=Input.GetKeyDown(KeyCode.Space),jumpRelease=Input.GetKeyUp(KeyCode.Space),
-                    dash=Input.GetKeyDown(KeyCode.K)||Input.GetKeyDown(KeyCode.L),attack=Input.GetKeyDown(KeyCode.J),interact=Input.GetKeyDown(KeyCode.E),heal=Input.GetKeyDown(KeyCode.Q)};
-                game.Update(Time.deltaTime,input);
+                    dash=Input.GetKeyDown(KeyCode.K)||Input.GetKeyDown(KeyCode.L),attack=Input.GetKeyDown(KeyCode.J),interact=!closeInscription&&Input.GetKeyDown(KeyCode.E),heal=Input.GetKeyDown(KeyCode.Q)};
+                if(review!=null)input=review.Next();
+                game.Update(Time.unscaledDeltaTime,input);
                 foreach(var e in game.Events)
                 {
                     if(e.type=="save")Save();
                     if(e.type=="read"){readTitle=e.title;readText=e.text;SetMenu("read");}
+                    if(e.type=="inscription"){inscriptionTitle=e.title;inscriptionText=e.text;inscriptionUntil=Time.unscaledTime+16;}
                     if(e.type=="message"||e.type=="region"){message=e.text;messageUntil=Time.unscaledTime+3.5f;}
                     if(e.type=="respawn"){cameraX=game.Player.Center+110;cameraY=game.Player.y-80;}
                     // Combat communicates through movement, sound and impact, without subtitles.
@@ -96,6 +107,8 @@ namespace AshenVigil.Unity
                 if(Input.GetKeyDown(KeyCode.DownArrow)||Input.GetKeyDown(KeyCode.Tab))selection++;
                 if(Input.GetKeyDown(KeyCode.UpArrow))selection--;
             }
+            float zoom=game.Player.grounded&&Math.Abs(game.Player.vx)<230?2.8f:3.25f;
+            view.orthographicSize=Mathf.Lerp(view.orthographicSize,zoom,1-Mathf.Exp(-Time.unscaledDeltaTime*3));
             float width=view.orthographicSize*200*view.aspect;
             float targetX=Mathf.Clamp(game.Player.Center+110+game.Player.vx*.25f,width/2,game.World.width-width/2);
             float targetY=Mathf.Clamp(game.Player.y-80,260,game.World.height-360);
@@ -109,10 +122,10 @@ namespace AshenVigil.Unity
                 var a=game.Combat.Arrows[i];ArtLibrary.Place(r,a.x,a.y,29,4,Mathf.Atan2(a.vy,a.vx));
             }
         }
-        void SetMenu(string value){menu=value;selection=0;if(game!=null)game.ClearInput();}
+        void SetMenu(string value){menu=value;selection=0;if(game!=null){game.ClearInput();if(value!="")game.EndFocus();}}
         void Save()
         {
-            if(game==null)return;
+            if(game==null||reviewing)return;
             try{PlayerPrefs.SetString(SaveKey,JsonUtility.ToJson(game.State));PlayerPrefs.Save();}
             catch(Exception e){message="Progress could not be saved on this device.";messageUntil=Time.unscaledTime+5;Debug.LogWarning(e.Message);}
         }
@@ -121,7 +134,7 @@ namespace AshenVigil.Unity
         void OnDestroy()
         {
             if(world!=null)world.Dispose();if(traveler!=null)traveler.Dispose();foreach(var e in enemies)e.Dispose();
-            if(art!=null)art.Dispose();if(rustle!=null)Destroy(rustle);
+            if(characters!=null)characters.Dispose();if(art!=null)art.Dispose();if(rustle!=null)Destroy(rustle);
         }
         void Styles()
         {
@@ -140,14 +153,21 @@ namespace AshenVigil.Unity
             if(game==null)return;
             if(menu=="")
             {
-                GUI.Label(new Rect(30,22,500,30),game.Region.name,hudStyle);
-                GUI.color=new Color(.12f,.08f,.06f,.9f);GUI.DrawTexture(new Rect(30,58,220,8),Texture2D.whiteTexture);
-                GUI.color=new Color(.62f,.22f,.15f);GUI.DrawTexture(new Rect(30,58,220*game.State.health/100f,8),Texture2D.whiteTexture);GUI.color=Color.white;
-                GUI.Label(new Rect(30,77,430,30),"Health "+game.State.health+"  ·  Draughts "+game.State.heals,hudStyle);
-                GUI.Label(new Rect(30,665,1180,35),"A / D move   Shift sprint   Space jump   J sword   K / L dodge   E interact   Q heal   Esc journal",hudStyle);
+                GUI.color=new Color(.30f,.24f,.14f,.96f);GUI.DrawTexture(new Rect(29,29,414,18),Texture2D.whiteTexture);
+                GUI.color=new Color(.055f,.025f,.02f,.95f);GUI.DrawTexture(new Rect(32,32,408,12),Texture2D.whiteTexture);
+                GUI.color=new Color(.60f,.055f,.045f);GUI.DrawTexture(new Rect(33,33,406*game.State.health/100f,10),Texture2D.whiteTexture);
+                GUI.color=new Color(.89f,.20f,.12f,.50f);GUI.DrawTexture(new Rect(33,33,406*game.State.health/100f,2),Texture2D.whiteTexture);GUI.color=Color.white;
+                GUI.Label(new Rect(30,665,1180,35),"A / D move   Shift run   Space jump   J combo   W+J overhead   S+J low cut   K / L roll   E interact   Q heal",hudStyle);
                 if(game.Near!=null)GUI.Label(new Rect(450,612,600,35),"E · "+Prompt(game.Near),hudStyle);
                 if(Time.unscaledTime<messageUntil)
                 {GUI.DrawTexture(new Rect(360,105,560,76),parchment,ScaleMode.StretchToFill);GUI.Label(new Rect(382,120,516,50),message,bodyStyle);}
+                if(Time.unscaledTime<inscriptionUntil)
+                {
+                    GUI.DrawTexture(new Rect(745,155,495,205),parchment,ScaleMode.StretchToFill);
+                    GUI.Label(new Rect(770,172,445,32),inscriptionTitle,bodyStyle);
+                    GUI.Label(new Rect(770,210,445,115),inscriptionText,bodyStyle);
+                    GUI.Label(new Rect(770,326,445,25),"E / Esc · fold the scroll",bodyStyle);
+                }
                 return;
             }
             GUI.color=new Color(0,0,0,.6f);GUI.DrawTexture(new Rect(0,0,1280,720),Texture2D.whiteTexture);GUI.color=Color.white;

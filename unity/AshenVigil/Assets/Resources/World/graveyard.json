@@ -1427,62 +1427,140 @@
       "type": "bow",
       "x": 16600,
       "floor": 1460
+    },
+    {
+      "id": "watchman-runner",
+      "type": "fist",
+      "x": 2700,
+      "floor": 640
+    },
+    {
+      "id": "recovery-hollow",
+      "type": "fist",
+      "x": 3850,
+      "floor": 850
+    },
+    {
+      "id": "recovery-cleaver",
+      "type": "axe",
+      "x": 4850,
+      "floor": 850
+    },
+    {
+      "id": "grounds-runner-west",
+      "type": "fist",
+      "x": 6880,
+      "floor": 640
+    },
+    {
+      "id": "grounds-runner-east",
+      "type": "fist",
+      "x": 7380,
+      "floor": 640
+    },
+    {
+      "id": "crypt-warden",
+      "type": "axe",
+      "x": 6600,
+      "floor": 840
+    },
+    {
+      "id": "balcony-hollow",
+      "type": "fist",
+      "x": 8040,
+      "floor": 185
+    },
+    {
+      "id": "ossuary-runner-west",
+      "type": "fist",
+      "x": 9850,
+      "floor": 1185
+    },
+    {
+      "id": "ossuary-runner-east",
+      "type": "fist",
+      "x": 11020,
+      "floor": 1260
+    },
+    {
+      "id": "ossuary-exit-hunter",
+      "type": "bow",
+      "x": 12350,
+      "floor": 1420
+    },
+    {
+      "id": "hall-runner-west",
+      "type": "fist",
+      "x": 14180,
+      "floor": 1460
+    },
+    {
+      "id": "hall-runner-east",
+      "type": "fist",
+      "x": 15950,
+      "floor": 1460
+    },
+    {
+      "id": "seal-warden",
+      "type": "axe",
+      "x": 17220,
+      "floor": 1460
     }
   ],
   "moves": [
     {
       "id": "jab",
-      "windup": 0.48,
-      "active": 0.13,
-      "recovery": 0.62,
-      "reach": 38,
-      "damage": 12,
-      "lunge": 85
+      "windup": 0.42,
+      "active": 0.14,
+      "recovery": 0.46,
+      "reach": 58,
+      "damage": 16,
+      "lunge": 115
     },
     {
       "id": "lunge",
-      "windup": 0.76,
-      "active": 0.18,
-      "recovery": 0.8,
-      "reach": 42,
-      "damage": 18,
-      "lunge": 210
+      "windup": 0.62,
+      "active": 0.2,
+      "recovery": 0.64,
+      "reach": 66,
+      "damage": 23,
+      "lunge": 290
     },
     {
       "id": "cleave",
-      "windup": 0.85,
-      "active": 0.18,
-      "recovery": 0.9,
-      "reach": 74,
-      "damage": 25,
-      "lunge": 65
-    },
-    {
-      "id": "sweep",
-      "windup": 0.65,
+      "windup": 0.78,
       "active": 0.2,
-      "recovery": 0.85,
-      "reach": 76,
-      "damage": 21,
+      "recovery": 0.76,
+      "reach": 96,
+      "damage": 32,
       "lunge": 95
     },
     {
+      "id": "sweep",
+      "windup": 0.58,
+      "active": 0.22,
+      "recovery": 0.66,
+      "reach": 98,
+      "damage": 26,
+      "lunge": 135
+    },
+    {
       "id": "shot",
-      "windup": 1.1,
+      "windup": 0.95,
       "active": 0.05,
-      "recovery": 1.15,
-      "reach": 620,
-      "damage": 16,
+      "recovery": 0.85,
+      "reach": 760,
+      "damage": 22,
       "lunge": 0
     },
     {
       "id": "shove",
-      "windup": 0.55,
-      "active": 0.14,
-      "recovery": 0.8,
-      "reach": 36,
-      "damage": 10,
-      "lunge": 80
+      "windup": 0.43,
+      "active": 0.16,
+      "recovery": 0.58,
+      "reach": 54,
+      "damage": 15,
+      "lunge": 110
     }
   ]
 }
