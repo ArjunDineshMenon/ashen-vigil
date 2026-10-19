@@ -84,7 +84,7 @@ namespace AshenVigil.Core
     {
         public string kind,name;
         public float time;
-        public int facing,combo;
+        public int facing,combo,move;
         public bool queued,struck,restored,perfectUsed;
         public HashSet<string> hits=new HashSet<string>();
     }
@@ -95,7 +95,8 @@ namespace AshenVigil.Core
         public bool grounded=true,climbing,airDashed;
         public ActionState action;
         public string weaveAttack;
-        public float weave;
+        public float weave,stagger;
+        public int hurtDirection;
         public float Feet {get{return y+h;}}
         public float Center {get{return x+w/2;}}
     }

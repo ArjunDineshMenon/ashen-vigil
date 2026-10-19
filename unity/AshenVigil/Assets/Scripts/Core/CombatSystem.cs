@@ -54,23 +54,30 @@ namespace AshenVigil.Core
             var a=p.action;
             if(a!=null&&a.kind=="dodge"&&!a.perfectUsed&&a.time>=.015f&&a.time<=.115f)
             {a.perfectUsed=true;p.weave=.12f;p.weaveAttack=id;game.PerfectFocus();game.Emit("perfect-dodge");return "evaded";}
-            game.Damage((int)Math.Round(damage*(string.IsNullOrEmpty(game.State.equipped.armor)?1:.85f)));
-            if(game.Player==p){p.knockback=direction*150;p.vy=Math.Min(p.vy,-95);p.grounded=false;}
+            game.Damage((int)Math.Round(damage*(string.IsNullOrEmpty(game.State.equipped.armor)?1:.85f)),direction);
+            if(game.Player==p){p.vx=direction*145;p.knockback=direction*35;}
             return "hit";
         }
         public static Strike? Blade(Body p)
         {
-            var a=p.action;if(a==null||a.kind!="swing"||a.time<.17f||a.time>=.30f)return null;
-            float t=(a.time-.17f)/.13f,angle=a.combo==1?1.2f-t*2.9f:-1.7f+t*2.9f;
-            return new Strike{x=p.Center,y=p.Feet-p.h*.57f,ex=p.Center+Maths.Cos(angle)*78*a.facing,ey=p.Feet-p.h*.57f+Maths.Sin(angle)*78,pad=7};
+            var a=p.action;if(!SwordMotion.Active(a))return null;
+            float angle=SwordMotion.Angle(a),reach=SwordMotion.Get(a).reach,height=SwordMotion.OriginHeight(p);
+            return new Strike{x=p.Center,y=p.Feet-height,ex=p.Center+Maths.Cos(angle)*reach*a.facing,ey=p.Feet-height+Maths.Sin(angle)*reach,pad=7};
         }
         public static Strike? EnemyStrike(Enemy z)
         {
             var a=z.attack;if(a==null||a.move.id=="shot"||a.time<a.move.windup||a.time>=a.move.windup+a.move.active)return null;
             float t=(a.time-a.move.windup)/a.move.active;
-            float angle=a.move.id=="cleave"?-1.6f+t*2.5f:a.move.id=="sweep"?-.6f+t*1.2f:0;
+            float angle=a.move.id=="cleave"||a.move.id=="sweep"?EnemyWeaponAngle(z):0;
             float reach=a.move.reach*((a.move.id=="jab"||a.move.id=="shove")?.6f+.4f*Maths.Sin(t*(float)Math.PI):1);
             return new Strike{x=z.Center,y=z.Feet-z.h*.61f,ex=z.Center+Maths.Cos(angle)*reach*a.facing,ey=z.Feet-z.h*.61f+Maths.Sin(angle)*reach,pad=a.move.id=="cleave"?12:9};
+        }
+        public static float EnemyWeaponAngle(Enemy z)
+        {
+            var a=z.attack;if(a==null)return .6f;var m=a.move;float ready=m.id=="sweep"?-.6f:-1.6f,finish=m.id=="sweep"?.6f:.9f;
+            if(a.time<m.windup)return Maths.Lerp(.6f,ready,SwordMotion.Ease(a.time/m.windup));
+            if(a.time<m.windup+m.active)return Maths.Lerp(ready,finish,SwordMotion.Ease((a.time-m.windup)/m.active));
+            return Maths.Lerp(finish,.6f,SwordMotion.Ease((a.time-m.windup-m.active)/m.recovery));
         }
         void StartAttack(Enemy z,string id)
         {
@@ -94,7 +101,7 @@ namespace AshenVigil.Core
             var p=game.Player;p.weave=Math.Max(0,p.weave-dt);bool safe=Sanctuary(p);var blade=Blade(p);
             if(blade.HasValue)foreach(var z in Enemies)
                 if(!z.dead&&!p.action.hits.Contains(z.id)&&Hits(blade.Value,z)&&!Wall(blade.Value.x,blade.Value.y,z.Center,z.y+24))
-                {p.action.hits.Add(z.id);Hurt(z,(game.State.equipped.sword=="pilgrim-sword"?48:34)+(p.action.combo==1?10:0),p.action.facing);}
+                {p.action.hits.Add(z.id);Hurt(z,(int)((game.State.equipped.sword=="pilgrim-sword"?48:34)*SwordMotion.Get(p.action).damage),p.action.facing);}
             foreach(var z in Enemies)
             {
                 if(Math.Abs(z.x-p.x)>1400)continue;
@@ -112,7 +119,9 @@ namespace AshenVigil.Core
                     // Track during preparation, then commit so a deliberate dodge can beat the attack.
                     if(visible&&a.time<m.windup-.20f)
                     {a.targetX=p.Center+Maths.Clamp(p.vx*.16f,-80,80);a.targetY=p.y+32;if(Math.Abs(dx)>12)a.facing=z.facing=Math.Sign(dx);}
-                    z.vx=a.time>=m.windup&&a.time<m.windup+m.active?m.lunge*a.facing:0;
+                    float active=(a.time-m.windup)/m.active;
+                    float desired=a.time>=m.windup&&active<1?m.lunge*a.facing*(float)Math.Sin(Math.PI*Maths.Clamp(active,0,1)):0;
+                    z.vx+=Maths.Clamp(desired-z.vx,-1400*dt,1400*dt);
                     if(m.id=="shot"&&!a.released&&a.time>=m.windup)
                     {
                         a.released=true;float x=z.Center+a.facing*30,y=z.y+30,flight=Math.Max(.12f,Math.Abs(a.targetX-x)/590);
@@ -149,7 +158,7 @@ namespace AshenVigil.Core
                         StartAttack(z,z.type=="bow"?(distance<85?"shove":"shot"):z.type=="axe"?(z.serial%2==1?"sweep":"cleave"):(z.serial%2==1?"lunge":"jab"));
                 }
                 float oldX=z.x,oldY=z.y;bool was=z.grounded;z.vy=Math.Min(1000,z.vy+1850*dt);game.Move(z,dt,oldX,oldY,was,false);
-                z.phase+=Math.Abs(z.x-oldX)/76;
+                z.phase+=Math.Abs(z.x-oldX)/(Math.Abs(z.vx)>150?120:65);
                 if(z.y>game.World.height){z.dead=true;continue;}
                 var strike=EnemyStrike(z);
                 if(!safe&&strike.HasValue&&!z.attack.hit&&Hits(strike.Value,p)&&!Wall(strike.Value.x,strike.Value.y,p.Center,p.y+24))
@@ -158,7 +167,8 @@ namespace AshenVigil.Core
             for(int i=Arrows.Count-1;i>=0;i--)
             {
                 var a=Arrows[i];float x=a.x,y=a.y;a.vy+=480*dt;a.x+=a.vx*dt;a.y+=a.vy*dt;a.life-=dt;
-                float? wall=TerrainHit(x,y,a.x,a.y),hit=BoxFraction(x,y,a.x,a.y,p.x-3,p.y-3,p.w+6,p.h+6);
+                float height=HurtHeight(p);
+                float? wall=TerrainHit(x,y,a.x,a.y),hit=BoxFraction(x,y,a.x,a.y,p.x-3,p.Feet-height-3,p.w+6,height+6);
                 if(a.life<=0||(wall.HasValue&&(!hit.HasValue||wall.Value<=hit.Value))){Arrows.RemoveAt(i);continue;}
                 if(hit.HasValue)
                 {Arrows.RemoveAt(i);if(!safe)Receive(a.id,(int)a.damage,Math.Sign(a.vx));if(game.Player!=p)return;}
@@ -201,7 +211,8 @@ namespace AshenVigil.Core
                 foreach(var n in z.corpse)n.Ground(game.Solids,2,15);
             }
         }
-        public static bool Hits(Strike s,Body b){return BoxFraction(s.x,s.y,s.ex,s.ey,b.x-s.pad,b.y-s.pad,b.w+s.pad*2,b.h+s.pad*2).HasValue;}
+        public static float HurtHeight(Body b){return b.action!=null&&b.action.kind=="dodge"?b.h*.55f:b.h;}
+        public static bool Hits(Strike s,Body b){float height=HurtHeight(b);return BoxFraction(s.x,s.y,s.ex,s.ey,b.x-s.pad,b.Feet-height-s.pad,b.w+s.pad*2,height+s.pad*2).HasValue;}
         public static float? BoxFraction(float ax,float ay,float bx,float by,float x,float y,float w,float h)
         {
             float lo=0,hi=1;

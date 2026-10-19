@@ -15,10 +15,12 @@ namespace AshenVigil.Core
         public readonly CombatSystem Combat;
         public ClothSimulation Cape=new ClothSimulation();
         public float Time;
+        public const float RollDuration=.44f;
+        public const float FocusRate=.45f;
         // Real-time duration: slowing the simulation must not extend itself indefinitely.
         public float FocusRemaining;
-        public float SimulationRate {get{return FocusRemaining>0?.35f:1;}}
-        public void PerfectFocus(){FocusRemaining=.18f;}
+        public float SimulationRate {get{return FocusRemaining>0?FocusRate:1;}}
+        public void PerfectFocus(){FocusRemaining=Player.action!=null&&Player.action.kind=="dodge"?Math.Max(0,RollDuration-Player.action.time)/FocusRate:.18f;}
         public void EndFocus(){FocusRemaining=0;}
         public WorldObject Near;
         public Region Region;
@@ -65,7 +67,7 @@ namespace AshenVigil.Core
         public void Emit(string type,string text=null,string title=null){Events.Add(new GameEvent(type,text,title));}
         public void Begin(string kind,int combo=0)
         {
-            Player.action=new ActionState{kind=kind,facing=Player.facing,combo=combo};Player.buffer=0;
+            Player.action=new ActionState{kind=kind,facing=Player.facing,combo=combo,move=combo};Player.buffer=0;
             Emit(kind=="rest"?"rest-start":kind);
         }
         public void ClearInput(){accumulator=0;pending=new Controls();}
@@ -76,7 +78,7 @@ namespace AshenVigil.Core
             pending.attack|=input.attack;pending.interact|=input.interact;pending.heal|=input.heal;
             float elapsed=Math.Min(dt,.1f);
             float slow=Math.Min(elapsed,FocusRemaining);
-            accumulator+=slow*.35f+(elapsed-slow);
+            accumulator+=slow*FocusRate+(elapsed-slow);
             FocusRemaining=Math.Max(0,FocusRemaining-elapsed);
             const double tick=1.0/120;
             while(accumulator+1e-10>=tick)
@@ -94,20 +96,21 @@ namespace AshenVigil.Core
                 var a=p.action;a.time+=dt;
                 if(a.kind=="swing")
                 {
-                    if(input.attack&&a.combo==0&&a.time>=.12f)a.queued=true;
-                    if(!a.struck&&a.time>=.17f){a.struck=true;Emit("sword-swing");}
-                    if(a.time>=.53f){if(a.queued)Begin("swing",1);else{p.action=null;p.actionCooldown=.08f;}}
+                    var move=SwordMotion.Get(a);
+                    if(input.attack&&a.combo<2&&a.time>=.10f)a.queued=true;
+                    if(!a.struck&&a.time>=move.windup){a.struck=true;Emit("sword-swing");}
+                    if(a.time>=move.Duration){if(a.queued)Begin("swing",a.combo+1);else{p.action=null;p.actionCooldown=.06f;}}
                 }
-                else if(a.kind=="dodge"&&a.time>=.32f){p.action=null;p.actionCooldown=.26f;}
+                else if(a.kind=="dodge"&&a.time>=RollDuration){p.action=null;p.actionCooldown=0;EndFocus();}
                 else if(a.kind=="rest")
                 {
                     if(!a.restored&&a.time>=.65f){a.restored=true;State.health=100;Emit("message","Resting at "+a.name+" · health restored");Emit("save");}
                     if(a.time>=2.45f)p.action=null;
                 }
             }
-            if(p.action==null&&p.actionCooldown<=0&&input.attack&&!p.climbing&&p.dash<=0)
+            if(p.action==null&&p.stagger<=0&&p.actionCooldown<=0&&input.attack&&!p.climbing&&p.dash<=0)
             {
-                if(!string.IsNullOrEmpty(State.equipped.sword))Begin("swing");
+                if(!string.IsNullOrEmpty(State.equipped.sword)){Begin("swing");p.action.move=!p.grounded?5:input.up?3:input.down?4:0;}
                 else Emit("message","Find the watchman’s sword to draw steel.");
             }
         }
@@ -115,12 +118,23 @@ namespace AshenVigil.Core
         {
             Time+=dt;State.elapsed+=dt;
             var p=Player;float oldX=p.x,oldY=p.y,oldVX=p.vx;bool was=p.grounded;
+            p.stagger=Math.Max(0,p.stagger-dt);
+            // Dodge gets priority over attacks, recovery, resting and hit stagger.
+            bool dodgeStarted=false;
+            if(input.dash&&p.dashCooldown<=0&&(p.grounded||!p.airDashed)&&(p.action==null||p.action.kind!="dodge"))
+            {
+                int direction=(input.right?1:0)-(input.left?1:0);if(direction!=0)p.facing=direction;
+                p.action=null;p.actionCooldown=0;p.stagger=0;p.knockback=0;p.climbing=false;
+                if(p.grounded)Begin("dodge");else{p.dash=.17f;p.airDashed=true;}
+                p.dashCooldown=.52f;dodgeStarted=true;input.attack=false;Emit("dash");
+            }
             AdvanceAction(dt,input);bool locked=p.action!=null;
             if(locked)
             {
                 input.jump=input.dash=input.up=input.down=input.interact=input.sprint=input.heal=false;
                 if(p.action.kind!="swing")input.left=input.right=false;
             }
+            if(p.stagger>0){input.left=input.right=input.up=input.down=input.jump=input.dash=input.attack=input.interact=input.heal=false;p.climbing=false;}
             p.dashCooldown=Math.Max(0,p.dashCooldown-dt);p.invulnerable=Math.Max(0,p.invulnerable-dt);
             p.drop=Math.Max(0,p.drop-dt);p.land=Math.Max(0,p.land-dt);
             p.vx+=p.knockback*dt*14;p.knockback*=(float)Math.Exp(-dt*14);
@@ -141,31 +155,27 @@ namespace AshenVigil.Core
                 p.buffer=p.coyote=0;p.grounded=p.climbing=false;Emit("jump");
             }
             if(input.jumpRelease&&p.vy< -230)p.vy*=.52f;
-            if(input.dash&&p.dashCooldown<=0&&p.actionCooldown<=0&&!locked&&(p.grounded||!p.airDashed))
-            {
-                int dir=(input.right?1:0)-(input.left?1:0);if(dir!=0)p.facing=dir;
-                if(p.grounded)Begin("dodge");else{p.dash=.17f;p.airDashed=true;}
-                p.dashCooldown=.7f;p.climbing=false;Emit("dash");
-            }
             if(!p.climbing)
             {
                 if(p.action!=null&&p.action.kind=="dodge")
-                {p.vx=p.action.facing*(650-p.action.time/.32f*320);p.vy=Math.Min(1050,p.vy+1850*dt);}
+                {p.vx=p.action.facing*(510-220*SwordMotion.Ease(p.action.time/RollDuration));p.vy=Math.Min(1050,p.vy+1850*dt);}
                 else if(p.dash>0){p.dash-=dt;p.vx=p.facing*730;p.vy=0;}
                 else
                 {
                     int dir=(input.right?1:0)-(input.left?1:0);
                     float scale=p.action!=null&&p.action.kind=="swing"?(p.grounded?.26f:.9f):1;
-                    float target=dir*(input.sprint?445:165)*scale;
-                    float accel=p.grounded?(dir==0||Math.Sign(p.vx)!=dir?2100:1900):1350;
+                    float target=dir*(input.sprint?445:105)*scale;
+                    float accel=p.stagger>0?480:p.grounded?(dir==0||Math.Sign(p.vx)!=dir?2100:1900):1350;
                     p.vx+=Maths.Clamp(target-p.vx,-accel*dt,accel*dt);
+                    if(p.action!=null&&p.action.kind=="swing"&&SwordMotion.Active(p.action)&&p.grounded)
+                        p.vx+=p.action.facing*SwordMotion.Get(p.action).drive*dt*8;
                     if(dir!=0&&p.action==null)p.facing=dir;
                     if(p.action!=null&&p.action.kind=="rest")p.vx=0;
                     p.vy=Math.Min(1050,p.vy+1850*dt);
                 }
                 Move(p,dt,oldX,oldY,was,true);
             }
-            p.phase+=Math.Abs(p.x-oldX)/(Math.Abs(p.vx)>240?136:76);
+            p.phase+=Math.Abs(p.x-oldX)/(Math.Abs(p.vx)>200?190:70);
             float targetLean=Maths.Clamp(p.vx/1700+(p.vx-oldVX)/dt/18000,-.32f,.32f);
             p.lean+=(targetLean-p.lean)*(1-(float)Math.Exp(-dt*12));
             if(p.y>World.height){Respawn(true);return;}
@@ -181,7 +191,7 @@ namespace AshenVigil.Core
                 if(o.type=="chest"&&State.opened.Contains(o.id)||o.type=="key"&&State.inventory.Contains("dungeon-key"))continue;
                 float d=Math.Abs(o.x-p.Center);if(d<closest&&Math.Abs(o.y-p.Feet)<75){closest=d;Near=o;}
             }
-            if(input.interact&&Near!=null)Interact(Near);
+            if(input.interact&&Near!=null&&!dodgeStarted)Interact(Near);
         }
         public void Move(Body p,float dt,float oldX,float oldY,bool was,bool player)
         {
@@ -267,10 +277,11 @@ namespace AshenVigil.Core
             var item=Array.Find(World.items,i=>i.id==id);if(item==null||!State.inventory.Contains(id))return;
             if(item.slot=="sword")State.equipped.sword=id;if(item.slot=="armor")State.equipped.armor=id;Emit("save");
         }
-        public void Damage(int amount)
+        public void Damage(int amount,int direction=0)
         {
             if(Player.invulnerable>0)return;
-            Player.action=null;Player.weave=0;Player.weaveAttack=null;EndFocus();State.health=Math.Max(0,State.health-amount);Player.invulnerable=.8f;Emit("hurt");
+            Player.action=null;Player.dash=0;Player.stagger=.5f;Player.hurtDirection=direction==0?-Player.facing:direction;
+            Player.weave=0;Player.weaveAttack=null;EndFocus();State.health=Math.Max(0,State.health-amount);Player.invulnerable=.8f;Emit("hurt");
             if(State.health<=0)Respawn(true);
         }
         public void Heal()
