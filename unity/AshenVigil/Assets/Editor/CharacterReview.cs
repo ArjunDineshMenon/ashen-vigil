@@ -14,13 +14,14 @@ namespace AshenVigil.Unity.Editor
         {var a=Environment.GetCommandLineArgs();for(int i=0;i<a.Length-1;i++)if(a[i]==key)return a[i+1];return fallback;}
         public static void Capture()
         {
+            CheckArmMotion();
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
             string output=Path.GetFullPath(Argument("-vigilCapture","../../artifacts/knight-upgrade"));Directory.CreateDirectory(output);
             var root=new GameObject("Character review");var art=new ArtLibrary();var geometry=new CharacterGeometry();
             var data=JsonUtility.FromJson<WorldData>(Resources.Load<TextAsset>("World/graveyard").text);
             var game=new GameSimulation(data);game.State.inventory.Add("rusted-sword");game.State.equipped.sword="rusted-sword";
-            var knight=new Actor3D(root.transform,geometry,art,"Steel knight");
-            var enemy=new Actor3D(root.transform,geometry,art,"Grave cleaver","axe");
+            var knight=new KnightView(root.transform,geometry,art,"Steel knight");
+            var enemy=new ActorView(root.transform,art,"Grave cleaver",160);
             var cam=new GameObject("Review camera").AddComponent<Camera>();cam.orthographic=true;cam.orthographicSize=.70f;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.055f,.065f,.08f);cam.nearClipPlane=.01f;cam.farClipPlane=100;
             game.Player.x=-18;game.Player.y=-game.Player.h;
             for(int i=0;i<70;i++)game.Cape.Update(1f/120,i/120f,game.Player,BodyPose.Traveler(game.Player,0).CapeAnchor(game.Player),game.Solids);
@@ -28,15 +29,32 @@ namespace AshenVigil.Unity.Editor
             for(int i=0;i<20;i++){knight.Traveler(game);enemy.Zombie(z,game);}
             cam.transform.position=new Vector3(.60f,.43f,-6);
             Write(cam,Path.Combine(output,"knight-and-cleaver.png"),1600,1100);
+            z.x=5000;enemy.Zombie(z,game);cam.orthographicSize=.60f;
+            foreach(string mode in new[]{"walk","run","run-left","roll","stagger","overhead"})
+            {
+                bool running=mode.StartsWith("run");game.Player.facing=mode=="run-left"?-1:1;
+                game.EndFocus();game.Player.action=null;game.Player.stagger=0;game.Player.vx=mode=="walk"?105:running?445*game.Player.facing:0;
+                if(mode=="roll"){game.Begin("dodge");game.Player.action.time=.05f;game.Combat.Receive("close-roll",20,1);}
+                if(mode=="overhead"){game.Begin("swing");game.Player.action.move=3;}
+                for(int frame=0;frame<30;frame++)
+                {
+                    game.Time+=1f/60;game.Player.x+=game.Player.vx/60;game.Player.phase+=Mathf.Abs(game.Player.vx)/60/(running?190:70);
+                    if(game.Player.action!=null)game.Player.action.time=frame/60f;
+                    if(mode=="stagger"){game.Player.stagger=Mathf.Max(0,.5f-frame/60f);game.Player.hurtDirection=-1;}
+                    game.Cape.Update(1f/60,game.Time,game.Player,BodyPose.Traveler(game.Player,game.Time).CapeAnchor(game.Player),game.Solids);
+                    knight.Traveler(game);cam.transform.position=new Vector3(game.Player.Center*.01f,-game.Player.Feet*.01f+.38f,-6);
+                    if(frame==10||frame==20)Write(cam,Path.Combine(output,"detail-"+mode+"-"+frame+".png"),960,960);
+                }
+            }
             UnityEngine.Object.DestroyImmediate(root);UnityEngine.Object.DestroyImmediate(cam.gameObject);
 
-            root=new GameObject("Graveyard review");var world=new WorldView(root.transform,art,game);knight=new Actor3D(root.transform,geometry,art,"Knight");
-            var actors=new System.Collections.Generic.List<Actor3D>();foreach(var e in game.Combat.Enemies)actors.Add(new Actor3D(root.transform,geometry,art,e.id,e.type));
+            root=new GameObject("Graveyard review");var world=new WorldView(root.transform,art,game);knight=new KnightView(root.transform,geometry,art,"Knight");
+            var actors=new System.Collections.Generic.List<ActorView>();foreach(var e in game.Combat.Enemies)actors.Add(new ActorView(root.transform,art,e.id,160));
             cam=new GameObject("Game review camera").AddComponent<Camera>();cam.orthographic=true;cam.orthographicSize=2.8f;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.025f,.04f,.055f);cam.nearClipPlane=.01f;cam.farClipPlane=100;
             float[] positions={300,2430,7080};string[] names={"spawn","watchman","grounds"};
             for(int i=0;i<positions.Length;i++)
             {
-                game.Combat.Reset();game.Player=new Body{x=positions[i]};
+                game.EndFocus();game.Combat.Reset();game.Player=new Body{x=positions[i]};
                 var support=Array.Find(data.platforms,s=>positions[i]>=s.x&&positions[i]<s.x+s.w&&s.y==640);
                 game.Player.y=support.Height(game.Player.Center)-game.Player.h;game.Cape=new ClothSimulation();
                 for(int f=0;f<70;f++)game.Cape.Update(1f/120,f/120f,game.Player,BodyPose.Traveler(game.Player,0).CapeAnchor(game.Player),game.Solids);
@@ -47,7 +65,8 @@ namespace AshenVigil.Unity.Editor
                 Write(cam,Path.Combine(output,names[i]+".png"),1366,768);
                 if(i==1)
                 {
-                    game.Begin("dodge");game.Player.action.time=.05f;game.Combat.Receive("review",20,1);knight.Traveler(game);
+                    game.Begin("dodge");game.Player.action.time=.05f;game.Combat.Receive("review",20,1);
+                    for(int f=0;f<12;f++){game.Time+=1f/60;game.Player.action.time+=1f/60;knight.Traveler(game);}
                     Write(cam,Path.Combine(output,"perfect-dodge.png"),1366,768);
                 }
             }
@@ -65,6 +84,31 @@ namespace AshenVigil.Unity.Editor
                 if(frame==20||frame==46||frame==102||frame==150)Write(cam,Path.Combine(output,"motion-"+frame+".png"),1366,768);
             }
             Debug.Log("CHARACTER_REVIEW_COMPLETE: "+output);
+        }
+        static void CheckArmMotion()
+        {
+            foreach(float yaw in new[]{115f,-115f,0f,180f})
+            {
+                Vector3 forward=Quaternion.Euler(0,yaw,0)*Vector3.forward,lateral=Vector3.Cross(Vector3.up,forward);
+                float min=1,max=-1;
+                for(int frame=0;frame<120;frame++)
+                {
+                    Vector3 elbow,hand;float phase=frame/120f*Mathf.PI*2;
+                    KnightView.LocomotionArm(Vector3.zero,forward,.17f,.15f,phase,1,1,out elbow,out hand);
+                    if(Mathf.Abs(Vector3.Dot(hand,lateral))>.00001f||Mathf.Abs(Vector3.Dot(elbow,lateral))>.00001f)
+                        throw new Exception("Running arm leaves its forward/backward plane");
+                    float bend=Vector3.Angle(elbow,hand-elbow);
+                    if(bend<79||bend>97)throw new Exception("Running elbow lost its bend");
+                    min=Mathf.Min(min,Vector3.Dot(hand,forward));max=Mathf.Max(max,Vector3.Dot(hand,forward));
+                    Vector3 otherElbow,otherHand;
+                    KnightView.LocomotionArm(Vector3.zero,forward,.17f,.15f,phase+Mathf.PI,1,1,out otherElbow,out otherHand);
+                    float firstAngle=Mathf.Atan2(Vector3.Dot(elbow,forward),-elbow.y)*Mathf.Rad2Deg;
+                    float otherAngle=Mathf.Atan2(Vector3.Dot(otherElbow,forward),-otherElbow.y)*Mathf.Rad2Deg;
+                    if(Mathf.Abs(firstAngle+otherAngle+16)>.001f)throw new Exception("Arms no longer counter-swing");
+                }
+                if(min>-.04f||max<.20f)throw new Exception("Running hands do not travel behind and ahead of the shoulder");
+            }
+            Debug.Log("ARM_MOTION_CHECKS_PASSED: full gait, bent elbows, sagittal plane and opposing swings in four orientations");
         }
         static void Write(Camera cam,string path,int width,int height)
         {

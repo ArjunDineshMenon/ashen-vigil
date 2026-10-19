@@ -2,6 +2,8 @@
 
 Implemented 18 October 2026 in the Unity/C# app. The browser prototype remains separate.
 
+Historical milestone: the [rusty armor and combat revision](RUSTY-KNIGHT-COMBAT.md) replaces this procedural knight and restores the earlier textured zombies.
+
 ![Solid knight and cleaver meshes](previews/unity-knight-and-cleaver.png)
 
 The reference informed the closed steel helmet, plate silhouette, chainmail and restrained medieval palette. Characters are articulated, UV-mapped three-dimensional meshes with worn-material shading. The background and terrain retain the existing side-view treatment. This is a procedural character-art pass; it does not reproduce the photograph's material or anatomical detail.

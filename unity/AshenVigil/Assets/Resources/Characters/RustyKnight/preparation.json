@@ -1,0 +1,25 @@
+{
+  "source": "armor.fbx",
+  "source_sha256": "438afbcef3b12f3862fe5ca887ca217780a5db97846a7224574f724629e7f470",
+  "original_triangles": 1917772,
+  "triangles": 110000,
+  "vertices": 54986,
+  "bones": [
+    "hips",
+    "spine",
+    "chest",
+    "head",
+    "upperArm.L",
+    "forearm.L",
+    "hand.L",
+    "thigh.L",
+    "shin.L",
+    "foot.L",
+    "upperArm.R",
+    "forearm.R",
+    "hand.R",
+    "thigh.R",
+    "shin.R",
+    "foot.R"
+  ]
+}

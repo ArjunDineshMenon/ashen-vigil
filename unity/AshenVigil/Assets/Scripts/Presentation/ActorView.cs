@@ -10,6 +10,9 @@ namespace AshenVigil.Unity
         readonly ArtLibrary art;
         readonly int order;
         readonly Dictionary<string,SpriteRenderer> parts=new Dictionary<string,SpriteRenderer>();
+        readonly float[] footX=new float[2];
+        readonly bool[] footPlanted=new bool[2];
+        float smoothedLean,smoothedBob,lastTime=-1;
         public ActorView(Transform parent,ArtLibrary art,string name,int order)
         {this.art=art;this.order=order;root=new GameObject(name).transform;root.SetParent(parent);}
         void Clear(){foreach(var r in parts.Values)r.enabled=false;}
@@ -19,7 +22,7 @@ namespace AshenVigil.Unity
             r.enabled=true;r.sprite=art.Get(sprite);r.color=new Color(1,1,1,alpha);ArtLibrary.Place(r,x,y,w,h,rotation,face);return r;
         }
         void Local(Body p,BodyPose pose,string key,string sprite,Point pos,float w,float h,float angle=0,int layer=0,float alpha=1)
-        {Point q=pose.World(p,pos);Piece(key,sprite,q.x,q.y,w,h,(pose.roll+angle)*pose.facing,pose.facing,alpha,layer);}
+        {Point q=pose.World(p,pos);float scale=p.h/(pose.referenceHeight>0?pose.referenceHeight:54);Piece(key,sprite,q.x,q.y,w*scale,h*scale,(pose.roll+angle)*pose.facing,pose.facing,alpha,layer);}
         void Segment(string key,string sprite,Point a,Point b,float width,int half=-1,int facing=1,int layer=0)
         {
             float angle=Mathf.Atan2(b.y-a.y,b.x-a.x)-Mathf.PI/2;
@@ -40,12 +43,19 @@ namespace AshenVigil.Unity
         }
         void Legs(Body p,BodyPose pose,GameSimulation game,bool undead)
         {
-            bool rolling=p.action!=null&&p.action.kind=="dodge"&&p.weave<=0;
+            bool rolling=p.action!=null&&p.action.kind=="dodge";
             for(int i=0;i<2;i++)
             {
                 float cycle=Mathf.Repeat(p.phase+i*.5f,1),x=i==0?-6:6,y=-1;
+                float scale=p.h/(pose.referenceHeight>0?pose.referenceHeight:54);
                 if(p.grounded&&Mathf.Abs(p.vx)>12&&p.action==null)
-                {x=Mathf.Cos(cycle*Mathf.PI*2)*21;y=-Mathf.Max(0,Mathf.Sin(cycle*Mathf.PI*2))*(Mathf.Abs(p.vx)>240?16:10);}
+                {
+                    float stance=Mathf.Abs(p.vx)>150?.34f:.60f;
+                    if(cycle<stance)
+                    {if(!footPlanted[i]||Mathf.Abs(footX[i]-p.Center)>36)footX[i]=p.Center+17*pose.facing*scale;footPlanted[i]=true;x=(footX[i]-p.Center)/scale*pose.facing;}
+                    else{footPlanted[i]=false;float t=(cycle-stance)/(1-stance);x=Mathf.Lerp(-20,17,SwordMotion.Ease(t));y=-Mathf.Sin(t*Mathf.PI)*(Mathf.Abs(p.vx)>150?16:9);}
+                }
+                else footPlanted[i]=false;
                 if(p.grounded)y+=Foot(game,p.Center+x*pose.facing,p.Feet)-p.Feet;
                 if(!p.grounded){x=i==0?-9:13;y=p.vy<0?(i==0?-16:-9):-5;}
                 if(pose.rest>0){x=i==0?-13:17;y=-1;}
@@ -54,8 +64,8 @@ namespace AshenVigil.Unity
                 var foot=new Point(x,y);var hip=new Point(pose.hip.x+(i==0?-3:3),pose.hip.y);
                 var knee=pose.rest>0?new Point(i==0?-1:16,-3):Joint(hip,foot,17,18,-1);
                 string id=undead?"undead-leg":"leg";
-                Segment("thigh"+i,id,pose.World(p,hip),pose.World(p,knee),9,0,pose.facing,i);
-                Segment("calf"+i,id,pose.World(p,knee),pose.World(p,foot),8,1,pose.facing,i);
+                Segment("thigh"+i,id,pose.World(p,hip),pose.World(p,knee),9*scale,0,pose.facing,i);
+                Segment("calf"+i,id,pose.World(p,knee),pose.World(p,foot),8*scale,1,pose.facing,i);
             }
         }
         public void Traveler(GameSimulation game)
@@ -104,27 +114,47 @@ namespace AshenVigil.Unity
             Clear();if(Mathf.Abs(z.x-game.Player.x)>1600)return;
             if(z.dead){Corpse(z);return;}
             var shadow=Piece("shadow","fog",z.Center,z.Feet,44,8,0,1,.7f,-8);shadow.color=new Color(0,0,0,.7f);
-            var pose=new BodyPose{hip=new Point(-3,-29+Mathf.Sin(z.phase*Mathf.PI*4)*1.2f),lean=.2f+Mathf.Sin(game.Time*1.7f+z.home)*.035f+(z.stun>0?-.35f:0),facing=z.facing};
+            float dt=lastTime<0?1f/60:Mathf.Clamp(game.Time-lastTime,0,.1f);lastTime=game.Time;
+            var attack=z.attack;float weight=AttackWeight(attack);
+            float recoil=z.stun>0?Mathf.Sin(Mathf.Clamp01(z.stun/.24f)*Mathf.PI)*-.42f:0;
+            smoothedLean=Mathf.Lerp(smoothedLean,.16f+(z.running?.17f:0)+weight*.30f+recoil,1-Mathf.Exp(-dt*18));
+            smoothedBob=Mathf.Lerp(smoothedBob,Mathf.Abs(Mathf.Sin(z.phase*Mathf.PI*2))*(z.running?2.8f:1.2f),1-Mathf.Exp(-dt*20));
+            var pose=new BodyPose{referenceHeight=74,hip=new Point(-3+weight*5,-29+smoothedBob+Mathf.Abs(weight)*2),lean=smoothedLean,facing=z.facing};
             Legs(z,pose,game,true);
             Local(z,pose,"torso",z.type+"-torso",pose.Torso(new Point(0,-6)),29,35,pose.lean,3);
             Local(z,pose,"head",z.type+"-head",pose.Torso(new Point(4,-29)),21,26,pose.lean,4);
-            var shoulder=new Point(7,-45);var hand=new Point(21+Mathf.Sin(z.phase*6.28f)*4,-25);
-            var attack=z.attack;float wind=attack==null?0:Mathf.Min(1,attack.time/attack.move.windup);
+            var shoulder=pose.Torso(new Point(7,-16));var hand=new Point(21+Mathf.Sin(z.phase*6.28f)*4,-25);
+            float wind=attack==null?0:SwordMotion.Ease(attack.time/attack.move.windup);
             if(z.type=="bow")hand=new Point(29,-40);
             var strike=CombatSystem.EnemyStrike(z);
+            float weaponAngle=CombatSystem.EnemyWeaponAngle(z);
             if(attack!=null&&attack.move.id!="shot")
             {
-                if(strike.HasValue){var s=strike.Value;hand=z.type=="axe"?new Point(Mathf.Min(31,(s.ex-z.Center)*z.facing*.6f),Mathf.Clamp(s.ey-z.Feet,-65,-18)):new Point((s.ex-z.Center)*z.facing,s.ey-z.Feet);}
-                else if(attack.time<attack.move.windup)hand=new Point(z.type=="axe"?-5-wind*6:13-wind*15,z.type=="axe"?-45-wind*20:-31);
+                var m=attack.move;float t=attack.time;
+                if(z.type=="axe")hand=new Point(shoulder.x+Mathf.Cos(weaponAngle)*22,shoulder.y+Mathf.Sin(weaponAngle)*22);
+                else
+                {
+                    float extension=t<m.windup?-wind*8:t<m.windup+m.active?Mathf.Sin((t-m.windup)/m.active*Mathf.PI)*28:0;
+                    hand=new Point(18+extension,-29-extension*.25f);
+                }
             }
+            float size=z.h/74;
+            float axeLength=56*size,axeReach=attack!=null?attack.move.reach:92;
+            if(z.type=="axe")hand=new Point(Mathf.Cos(weaponAngle)*(axeReach-axeLength)/size,-z.h*.61f/size+Mathf.Sin(weaponAngle)*(axeReach-axeLength)/size);
+            float handDistance=Maths.Distance(hand.x-shoulder.x,hand.y-shoulder.y);
+            if(z.type=="fist"&&handDistance>30)hand=new Point(shoulder.x+(hand.x-shoulder.x)*30/handDistance,shoulder.y+(hand.y-shoulder.y)*30/handDistance);
             var elbow=Joint(shoulder,hand,14,16,1);
-            Segment("upper-arm","undead-arm",pose.World(z,shoulder),pose.World(z,elbow),9,0,z.facing,5);
-            Segment("forearm","undead-arm",pose.World(z,elbow),pose.World(z,hand),8,1,z.facing,6);
-            Segment("far-arm","undead-arm",pose.World(z,new Point(-6,-43)),pose.World(z,new Point(16,-30)),7,-1,z.facing,2);
+            Segment("upper-arm","undead-arm",pose.World(z,shoulder),pose.World(z,elbow),9*size,0,z.facing,5);
+            Segment("forearm","undead-arm",pose.World(z,elbow),pose.World(z,hand),8*size,1,z.facing,6);
+            Point farShoulder=new Point(-6,-43),farHand=new Point(8-Mathf.Sin(z.phase*6.28f)*9,-26+(z.running?-5:0));
+            if(z.type=="bow"&&attack!=null)farHand=new Point(25-wind*20,-40);
+            var farElbow=Joint(farShoulder,farHand,14,16,1);
+            Segment("far-upper","undead-arm",pose.World(z,farShoulder),pose.World(z,farElbow),8*size,0,z.facing,2);
+            Segment("far-lower","undead-arm",pose.World(z,farElbow),pose.World(z,farHand),7*size,1,z.facing,2);
             if(z.type=="axe")
             {
-                float angle=strike.HasValue?Mathf.Atan2(strike.Value.ey-strike.Value.y,(strike.Value.ex-strike.Value.x)*z.facing):attack!=null?-1.8f-wind*.4f:.6f;
-                Local(z,pose,"weapon","cleaver",new Point(hand.x+Mathf.Cos(angle)*15,hand.y+Mathf.Sin(angle)*15),14,42,angle+Mathf.PI/2,7);
+                float distance=axeReach-axeLength*.5f;
+                Piece("weapon","cleaver",z.Center+Mathf.Cos(weaponAngle)*distance*z.facing,z.Feet-z.h*.61f+Mathf.Sin(weaponAngle)*distance,15*size,axeLength,(weaponAngle+Mathf.PI/2)*z.facing,z.facing,1,7);
             }
             if(z.type=="bow")
             {
@@ -133,11 +163,14 @@ namespace AshenVigil.Unity
             }
             if(attack!=null&&attack.time<attack.move.windup&&attack.time>attack.move.windup-.22f)
             {Local(z,pose,"tell","glow",hand,12,12,0,9);}
-            if(z.health<z.maxHealth||attack!=null)
-            {
-                var r=Piece("health-bg","solid",z.Center,z.y-14,42,3,0,1,1,10);r.color=new Color(.09f,.07f,.05f);
-                r=Piece("health","solid",z.Center-21+21*z.health/z.maxHealth,z.y-14,42*z.health/z.maxHealth,2,0,1,1,11);r.color=new Color(.6f,.29f,.2f);
-            }
+            // The HUD contains the single player health bar; hits read through recoil.
+        }
+        static float AttackWeight(EnemyAttack a)
+        {
+            if(a==null)return 0;var m=a.move;
+            if(a.time<m.windup)return -.45f*SwordMotion.Ease(a.time/m.windup);
+            if(a.time<m.windup+m.active)return Mathf.Lerp(-.45f,1,SwordMotion.Ease((a.time-m.windup)/m.active));
+            return 1-SwordMotion.Ease((a.time-m.windup-m.active)/m.recovery);
         }
         void Corpse(Enemy z)
         {

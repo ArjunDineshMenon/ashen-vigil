@@ -6,7 +6,7 @@ The full graveyard includes traversal, relics, rest points and nine undead encou
 
 ## Unity / C# migration
 
-The Unity project is in **`unity/AshenVigil`**. It now has solid 3D armored characters in the side-view world, 22 undead encounters, running pursuit and a purple perfect-dodge effect with brief slow motion. See [Unity setup and verification](unity/README.md) for opening the scene and building the Windows app. Its C# simulation passes 16 checks, including the eight-area route with encounters disabled. The existing browser prototype below remains available independently; the new character upgrade is in Unity.
+The Unity project is in **`unity/AshenVigil`**. It now uses the supplied textured rusty armor with an articulated 3D rig, restored textured zombies, 22 undead encounters, running pursuit, varied sword cuts and a purple perfect-roll effect with slow motion. See [Unity setup and verification](unity/README.md) for opening the scene and building the Windows app. Its C# simulation passes 20 checks, including the eight-area route with encounters disabled. The existing browser prototype below remains available independently; the character upgrade is in Unity.
 
 ## Run
 

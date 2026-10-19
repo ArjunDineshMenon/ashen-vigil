@@ -11,9 +11,9 @@ namespace AshenVigil.Unity
         GameSimulation game;
         ArtLibrary art;
         WorldView world;
-        Actor3D traveler;
+        KnightView traveler;
         CharacterGeometry characters;
-        readonly List<Actor3D> enemies=new List<Actor3D>();
+        readonly List<ActorView> enemies=new List<ActorView>();
         readonly List<SpriteRenderer> arrows=new List<SpriteRenderer>();
         Camera view;
         AudioSource audioSource;
@@ -63,8 +63,8 @@ namespace AshenVigil.Unity
             foreach(var a in arrows)Destroy(a.gameObject);arrows.Clear();
             var data=Resources.Load<TextAsset>("World/graveyard");if(data==null)throw new InvalidOperationException("World/graveyard.json is missing.");
             game=new GameSimulation(JsonUtility.FromJson<WorldData>(data.text),state);
-            world=new WorldView(transform,art,game);traveler=new Actor3D(transform,characters,art,"Knight");
-            foreach(var z in game.Combat.Enemies)enemies.Add(new Actor3D(transform,characters,art,z.id,z.type));
+            world=new WorldView(transform,art,game);traveler=new KnightView(transform,characters,art,"Knight");
+            foreach(var z in game.Combat.Enemies)enemies.Add(new ActorView(transform,art,z.id,160));
             for(int i=0;i<24;i++)arrows.Add(art.Create(transform,"Arrow "+i,"arrow",190));
             cameraX=game.Player.Center+110;cameraY=game.Player.y-80;
         }
@@ -153,11 +153,11 @@ namespace AshenVigil.Unity
             if(game==null)return;
             if(menu=="")
             {
-                GUI.Label(new Rect(30,22,500,30),game.Region.name,hudStyle);
-                GUI.color=new Color(.12f,.08f,.06f,.9f);GUI.DrawTexture(new Rect(30,58,220,8),Texture2D.whiteTexture);
-                GUI.color=new Color(.62f,.22f,.15f);GUI.DrawTexture(new Rect(30,58,220*game.State.health/100f,8),Texture2D.whiteTexture);GUI.color=Color.white;
-                GUI.Label(new Rect(30,77,430,30),"Health "+game.State.health+"  ·  Draughts "+game.State.heals,hudStyle);
-                GUI.Label(new Rect(30,665,1180,35),"A / D move   Shift sprint   Space jump   J sword   K / L dodge   E interact   Q heal   Esc journal",hudStyle);
+                GUI.color=new Color(.30f,.24f,.14f,.96f);GUI.DrawTexture(new Rect(29,29,414,18),Texture2D.whiteTexture);
+                GUI.color=new Color(.055f,.025f,.02f,.95f);GUI.DrawTexture(new Rect(32,32,408,12),Texture2D.whiteTexture);
+                GUI.color=new Color(.60f,.055f,.045f);GUI.DrawTexture(new Rect(33,33,406*game.State.health/100f,10),Texture2D.whiteTexture);
+                GUI.color=new Color(.89f,.20f,.12f,.50f);GUI.DrawTexture(new Rect(33,33,406*game.State.health/100f,2),Texture2D.whiteTexture);GUI.color=Color.white;
+                GUI.Label(new Rect(30,665,1180,35),"A / D move   Shift run   Space jump   J combo   W+J overhead   S+J low cut   K / L roll   E interact   Q heal",hudStyle);
                 if(game.Near!=null)GUI.Label(new Rect(450,612,600,35),"E · "+Prompt(game.Near),hudStyle);
                 if(Time.unscaledTime<messageUntil)
                 {GUI.DrawTexture(new Rect(360,105,560,76),parchment,ScaleMode.StretchToFill);GUI.Label(new Rect(382,120,516,50),message,bodyStyle);}

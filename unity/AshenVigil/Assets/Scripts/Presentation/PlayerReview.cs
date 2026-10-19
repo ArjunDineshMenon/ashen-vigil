@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using UnityEngine;
 using AshenVigil.Core;
 
@@ -13,10 +14,13 @@ namespace AshenVigil.Unity
         int frames,slowFrames;
         float worst;
         bool focused,done;
+        string captures;
+        int captureIndex;
         public PlayerReview(GameSimulation simulation)
         {
             game=simulation;started=last=Time.realtimeSinceStartupAsDouble;
             Application.runInBackground=true;
+            var args=Environment.GetCommandLineArgs();for(int i=0;i<args.Length-1;i++)if(args[i]=="-vigil-capture"){captures=args[i+1];Directory.CreateDirectory(captures);}
             game.State.inventory.Add("rusted-sword");game.State.equipped.sword="rusted-sword";
             Place();
         }
@@ -41,6 +45,8 @@ namespace AshenVigil.Unity
                 Application.Quit();
             }
             if(!focused&&elapsed>8){focused=true;game.Begin("dodge");game.Player.action.time=.05f;game.Player.invulnerable=0;game.Combat.Receive("native-review",10,1);game.Player.invulnerable=30;}
+            if(captures!=null&&captureIndex<3&&elapsed>(captureIndex==0?3.5:captureIndex==1?8.3:13.5))
+            {ScreenCapture.CaptureScreenshot(Path.Combine(captures,"native-"+captureIndex+".png"));captureIndex++;}
             if(game.Player.x>3010||game.Player.x<2370||game.Player.y>700)Place();
             int phase=(int)(elapsed*60)%360;
             return new Controls{right=phase<160,left=phase>=180&&phase<330,sprint=phase<65,
