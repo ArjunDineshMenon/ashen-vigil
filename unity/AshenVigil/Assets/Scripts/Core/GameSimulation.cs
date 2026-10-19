@@ -91,7 +91,7 @@ namespace AshenVigil.Core
                 return;
             }
             pending.jump|=input.jump;pending.jumpRelease|=input.jumpRelease;pending.dash|=input.dash;
-            pending.attack|=input.attack;pending.interact|=input.interact;pending.heal|=input.heal;pending.special|=input.special;
+            pending.attack|=input.attack;pending.interact|=input.interact;pending.heal|=input.heal;pending.special|=input.special;pending.skip|=input.skip;
             float elapsed=Math.Min(dt,.1f);
             float slow=Math.Min(elapsed,FocusRemaining);
             accumulator+=slow*FocusRate+(elapsed-slow);
@@ -100,7 +100,7 @@ namespace AshenVigil.Core
             while(accumulator+1e-10>=tick)
             {
                 input.jump=pending.jump;input.jumpRelease=pending.jumpRelease;input.dash=pending.dash;
-                input.attack=pending.attack;input.interact=pending.interact;input.heal=pending.heal;input.special=pending.special;
+                input.attack=pending.attack;input.interact=pending.interact;input.heal=pending.heal;input.special=pending.special;input.skip=pending.skip;
                 Step((float)tick,input);pending=new Controls();input.ClearEdges();accumulator-=tick;
                 if(Dead){accumulator=0;break;}
             }
@@ -144,6 +144,11 @@ namespace AshenVigil.Core
         void Step(float dt,Controls input)
         {
             Time+=dt;State.elapsed+=dt;
+            if(Boss.Transforming)
+            {
+                if(input.skip)Boss.SkipTransformation();else Boss.Update(dt);
+                Player.buffer=Player.dash=0;Cape.Update(dt,Time,Player,BodyPose.Traveler(Player,Time).CapeAnchor(Player),Solids);return;
+            }
             var p=Player;float oldX=p.x,oldY=p.y,oldVX=p.vx;bool was=p.grounded;
             p.stagger=Math.Max(0,p.stagger-dt);
             // Dodge gets priority over attacks, recovery, resting and hit stagger.
@@ -313,7 +318,7 @@ namespace AshenVigil.Core
         }
         public void Damage(int amount,int direction=0)
         {
-            if(Dead||Player.invulnerable>0)return;
+            if(Dead||Boss.Transforming||Player.invulnerable>0)return;
             Player.action=null;Player.specialReady=false;Player.dash=0;Player.stagger=.5f;Player.hurtDirection=direction==0?-Player.facing:direction;
             Player.weave=0;Player.weaveAttack=null;EndFocus();State.health=Math.Max(0,State.health-amount);Player.invulnerable=.8f;Emit("hurt");
             if(State.health<=0)Die();

@@ -301,17 +301,17 @@ static class CoreChecks
                 Assert(g.Boss.Active&&g.Solids.Exists(s=>s.id=="keeper-arena-lock"),"Arena lock missing");
                 Tick(g,90,new Controls{left=true,sprint=true});Assert(g.Player.x>=BossEncounter.Left+40,"Knight escaped through arena lock");
             });
-            Check("all five boss spells telegraph, commit targets and recover",()=>{
+            Check("all five randomized boss spells commit targets and retain recovery windows",()=>{
                 var g=BossFight();var seen=new System.Collections.Generic.HashSet<BossSpell>();
-                for(int frame=0;frame<2200;frame++)
+                for(int frame=0;frame<4000;frame++)
                 {
                     g.Update(1f/60,new Controls());
-                    if(g.Boss.Casting&&g.Boss.Clock<g.Boss.Windup-.5f)seen.Add(g.Boss.Spell);
+                    if(g.Boss.Casting&&g.Boss.Clock<.1f&&g.Boss.Spell!=BossSpell.Repulse)seen.Add(g.Boss.Spell);
                 }
                 Assert(seen.Count==5,"Boss did not execute all five spell patterns");
                 for(int spell=0;spell<5;spell++)
                 {
-                    g=BossFight();BossAt(g,(BossSpell)spell,.01f);BossAt(g,(BossSpell)spell,g.Boss.Windup-.25f);
+                    g=BossFight();BossAt(g,(BossSpell)spell,.01f);BossAt(g,(BossSpell)spell,g.Boss.Windup-.05f);
                     float target=g.Boss.TargetX;g.Player.x+=350;g.Boss.Update(.04f);
                     Assert(Math.Abs(g.Boss.TargetX-target)<.01f,"Boss retargeted after commitment: "+spell);
                     Assert(!g.Boss.Attacking,"Spell started before its windup");
@@ -323,21 +323,21 @@ static class CoreChecks
                 foreach(var kind in new[]{HazardKind.Bolt,HazardKind.Bone,HazardKind.Ember})
                 {
                     var g=BossFight();var spell=kind==HazardKind.Bolt?BossSpell.CursedBolts:kind==HazardKind.Bone?BossSpell.BoneEruption:BossSpell.FallingEmbers;
-                    BossAt(g,spell,1f);var h=Array.Find(g.Boss.Hazards,v=>v.alive&&v.kind==kind);Assert(h!=null,"Missing hazard "+kind);
+                    BossAt(g,spell,.80f);var h=Array.Find(g.Boss.Hazards,v=>v.alive&&!v.spent&&v.kind==kind);Assert(h!=null,"Missing hazard "+kind);
                     h.age=h.delay;g.Player.x=h.x-g.Player.w/2;g.Player.y=kind==HazardKind.Bone?BossEncounter.Floor-g.Player.h:h.y-g.Player.h/2;g.Player.invulnerable=0;
-                    g.Boss.Update(1f/120);Assert(g.State.health==100-h.damage&&!h.alive,"Wrong contact damage for "+kind);
+                    g.Boss.Update(1f/120);Assert(g.State.health==100-h.damage&&h.spent,"Wrong contact damage for "+kind);
                     int hp=g.State.health;g.Boss.Update(1f/120);Assert(g.State.health==hp,"Hazard hit twice");
                 }
             });
-            Check("ground warnings are harmless and their gaps remain safe",()=>{
-                var g=BossFight();BossAt(g,BossSpell.BoneEruption,.85f);
-                var h=Array.Find(g.Boss.Hazards,v=>v.alive);g.Player.x=h.x-g.Player.w/2;g.Player.y=BossEncounter.Floor-g.Player.h;g.Player.invulnerable=0;
-                g.Boss.Update(.02f);Assert(g.State.health==100,"Warning dealt damage");
+            Check("bone attacks release after body preparation and leave traversable gaps",()=>{
+                var g=BossFight();BossAt(g,BossSpell.BoneEruption,.65f);
+                Assert(!Array.Exists(g.Boss.Hazards,v=>v.alive&&v.kind==HazardKind.Bone),"Bones appeared before attack release");
+                BossAt(g,BossSpell.BoneEruption,.74f);var h=Array.Find(g.Boss.Hazards,v=>v.alive&&v.kind==HazardKind.Bone);g.Player.y=BossEncounter.Floor-g.Player.h;g.Player.invulnerable=0;
                 g.Player.x=h.x+65;foreach(var hazard in g.Boss.Hazards)if(hazard.alive)hazard.age=hazard.delay;
                 g.Boss.Update(.02f);Assert(g.State.health==100,"Gap between eruptions is not safe");
             });
             Check("tentacle sweep can be jumped or perfectly rolled and consumes its contact",()=>{
-                var g=BossFight();BossAt(g,BossSpell.TentacleSweep,1.58f);
+                var g=BossFight();BossAt(g,BossSpell.TentacleSweep,.97f);
                 g.Player.x=g.Boss.Body.Center+g.Boss.Body.facing*180-g.Player.w/2;g.Player.y=BossEncounter.Floor-150;g.Player.invulnerable=0;
                 g.Boss.Update(.01f);Assert(g.State.health==100,"Sweep hit above its reach");
                 g.Player.y=BossEncounter.Floor-g.Player.h;g.Begin("dodge");g.Player.action.time=.05f;
@@ -345,10 +345,10 @@ static class CoreChecks
                 g.Player.action=null;g.Player.weave=0;g.Boss.Update(.01f);Assert(g.State.health==100,"One sweep contacted twice");
             });
             Check("hunger pulls inward but bursts only near the boss",()=>{
-                var g=BossFight();BossAt(g,BossSpell.HungerRitual,1.7f);g.Player.x=g.Boss.Body.Center-350;g.Player.invulnerable=0;
+                var g=BossFight();BossAt(g,BossSpell.HungerRitual,1.2f);g.Player.x=g.Boss.Body.Center-350;g.Player.invulnerable=0;
                 g.Boss.Update(.02f);Assert(g.Player.knockback>0&&g.State.health==100,"Ritual pull direction or damage incorrect");
-                BossAt(g,BossSpell.HungerRitual,3.1f);g.Player.x=g.Boss.Body.Center+30;g.Player.y=BossEncounter.Floor-g.Player.h;g.Player.invulnerable=0;
-                g.Boss.Update(.10f);Assert(g.State.health==68,"Close ritual burst missing");
+                BossAt(g,BossSpell.HungerRitual,2.3f);g.Player.x=g.Boss.Body.Center+30;g.Player.y=BossEncounter.Floor-g.Player.h;g.Player.invulnerable=0;
+                g.Boss.Update(.10f);Assert(g.State.health==62,"Close ritual burst missing");
             });
             Check("boss damage uses actual sword hit windows and exact one-strike empowerment",()=>{
                 var g=BossFight();g.State.equipped.sword="rusted-sword";g.Player.x=g.Boss.Body.x-45;g.Player.facing=1;
@@ -360,8 +360,8 @@ static class CoreChecks
             });
             Check("boss death opens arena, awards once and survives save reload",()=>{
                 var g=BossFight();g.State.inventory.Add("rusted-sword");g.State.equipped.sword="rusted-sword";
-                for(int i=0;i<60&&!g.Boss.Defeated;i++)
-                {g.Player.x=g.Boss.Body.x-45;g.Player.facing=1;g.Begin("swing");g.Player.action.time=.30f;g.Boss.Update(.001f);}
+                for(int i=0;i<110&&!g.Boss.Defeated;i++)
+                {if(g.Boss.Transforming)g.Boss.Update(4.6f);g.Player.x=g.Boss.Body.x-45;g.Player.facing=1;g.Begin("swing");g.Player.action.time=.30f;g.Boss.Update(.001f);}
                 Assert(g.Boss.Defeated&&!g.Boss.Active&&g.State.finished,"Encounter never completed");
                 Assert(g.State.will==60&&g.State.heals==2&&!g.Solids.Exists(s=>s.id=="keeper-arena-lock"),"Victory reward/lock");
                 Assert(!Array.Exists(g.Boss.Hazards,h=>h.alive),"Victory retained hazards");g.Boss.Update(5);
@@ -377,6 +377,62 @@ static class CoreChecks
                 g.Player.x=BossEncounter.Trigger;Tick(g,1,new Controls());Assert(g.Boss.Active,"Retry did not start");
                 var json=new JavaScriptSerializer();var loaded=new GameSimulation(world,json.Deserialize<SaveData>(json.Serialize(g.State)));
                 Assert(!loaded.Boss.Active&&loaded.Boss.Health==BossEncounter.MaxHealth&&loaded.Player.Center<BossEncounter.Trigger,"Reload resumed an unsafe battle");
+            });
+            Check("half-health transformation locks combat, clears spells and resumes once",()=>{
+                var g=BossFight();g.Boss.Body.vx=110;TriggerTransformation(g);int hp=g.Boss.Health,will=g.State.will;float x=g.Player.x,y=g.Player.y,bossX=g.Boss.Body.x;
+                Assert(hp==BossEncounter.MaxHealth/2&&g.Boss.Active&&!g.Boss.Enraged,"Half-health transition missing");
+                Assert(!Array.Exists(g.Boss.Hazards,h=>h.alive),"Transformation retained spells");
+                Tick(g,90,new Controls{right=true,jump=true,attack=true,dash=true,special=true,heal=true});g.Player.invulnerable=0;g.Damage(50);
+                Assert(g.Player.x==x&&g.Player.y==y&&g.Player.action==null&&g.State.health==100&&g.State.will==will,"Cutscene accepted gameplay or damage");
+                Assert(g.Boss.Body.x==bossX&&g.Boss.Body.vx==0,"Grounded boss drifted during mana gathering");
+                Tick(g,190,new Controls());Assert(!g.Boss.Transforming&&g.Boss.Enraged&&g.Boss.Health==hp&&g.Boss.Body.h==420,"Enraged handoff failed");
+                g.Player.x=g.Boss.Body.x-45;g.Player.y=g.Boss.Body.Feet-g.Player.h;g.Player.facing=1;g.Begin("swing");g.Player.action.time=.3f;g.Boss.Update(.001f);
+                Assert(!g.Boss.Transforming&&g.Boss.Health<hp,"Half-health transition replayed");
+            });
+            Check("transformation skip uses the same handoff and dying resets phase",()=>{
+                var g=BossFight();TriggerTransformation(g);g.Update(1f/120,new Controls{skip=true});Assert(g.Boss.Transforming,"Early skip bypassed transition setup");
+                Tick(g,35,new Controls());g.Update(1f/120,new Controls{skip=true,attack=true});
+                Assert(g.Boss.Enraged&&!g.Boss.Transforming&&g.Player.action==null,"Skip retained attack input");
+                g.State.checkpoint="keeper-flame";g.Die();Tick(g,180,new Controls());
+                Assert(!g.Boss.Enraged&&!g.Boss.Transforming&&g.Boss.Health==BossEncounter.MaxHealth&&g.Boss.Body.h==350,"Retry retained enraged state");
+            });
+            Check("boss jumps have gravity, arena bounds and a landing shockwave",()=>{
+                var g=BossFight();bool airborne=false,descending=false,landed=false;float highest=BossEncounter.Floor;
+                for(int i=0;i<6000&&!landed;i++)
+                {
+                    g.Update(1f/120,new Controls());highest=Math.Min(highest,g.Boss.Body.Feet);
+                    if(g.Boss.Jumping){airborne=true;descending|=g.Boss.Body.vy>0;}
+                    if(airborne&&!g.Boss.Jumping&&g.Boss.Body.grounded)landed=true;
+                    Assert(g.Boss.Body.x>=BossEncounter.Left&&g.Boss.Body.x+g.Boss.Body.w<=BossEncounter.Right,"Boss jumped outside arena");
+                }
+                Assert(airborne&&descending&&landed&&highest<BossEncounter.Floor-100,"Boss did not complete a physical leap");
+                Assert(Array.Exists(g.Boss.Hazards,h=>h.alive&&h.kind==HazardKind.Shockwave),"Landing has no shockwave");
+            });
+            Check("lingering near boss triggers a large tentacle knockback",()=>{
+                var g=BossFight();BossAt(g,BossSpell.CursedBolts,.01f);bool repulse=false;
+                for(int i=0;i<400;i++)
+                {
+                    g.Player.x=g.Boss.Body.Center+65;g.Player.y=g.Boss.Body.Feet-g.Player.h;g.Player.invulnerable=1000;
+                    g.Update(1f/120,new Controls());
+                    if(g.Boss.Casting&&g.Boss.Spell==BossSpell.Repulse){repulse=true;break;}
+                }
+                Assert(repulse,"Close pressure did not trigger tentacles");float start=g.Player.x;g.Player.invulnerable=0;
+                Tick(g,25,new Controls());Assert(Math.Abs(g.Player.vx)>650&&g.Player.vy<0,"Repulse did not launch knight");
+                Tick(g,30,new Controls());Assert(Math.Abs(g.Player.x-start)>300,"Repulse displacement too small");
+            });
+            Check("meteor shower spans the arena with large accelerating bodies and impacts",()=>{
+                var g=BossFight();BossAt(g,BossSpell.FallingEmbers,.77f);int count=0;float min=float.MaxValue,max=0;BossHazard meteor=null;
+                foreach(var h in g.Boss.Hazards)if(h.alive&&h.kind==HazardKind.Ember){count++;min=Math.Min(min,h.x);max=Math.Max(max,h.x);Assert(h.radius>=72,"Meteor too small");meteor=h;}
+                Assert(count==14&&min<BossEncounter.Left+100&&max>BossEncounter.Right-100,"Shower does not span arena");
+                meteor.age=meteor.delay;float speed=meteor.vy;g.Boss.Update(.05f);Assert(meteor.vy>speed,"Meteor did not accelerate under gravity");
+                for(int i=0;i<300&&!meteor.impact;i++)g.Boss.Update(1f/120);
+                Assert(meteor.impact&&meteor.radius>=90&&g.Boss.Impact>0,"Meteor has no weighted ground burst");
+            });
+            Check("random spell decks vary by seed and phase two raises damage and tempo",()=>{
+                string first=SpellOrder(11),second=SpellOrder(97);Assert(first!=second,"Spell order is fixed");
+                var g=BossFight();BossAt(g,BossSpell.CursedBolts,.8f);var before=Array.Find(g.Boss.Hazards,h=>h.alive&&h.kind==HazardKind.Bolt);int damage=before.damage;float windup=g.Boss.Windup;
+                TriggerTransformation(g);g.Boss.Update(4.6f);BossAt(g,BossSpell.CursedBolts,.6f);
+                var after=Array.Find(g.Boss.Hazards,h=>h.alive&&h.kind==HazardKind.Bolt);Assert(after!=null&&after.damage>damage&&g.Boss.Windup<windup,"Enraged attacks not stronger/faster");
             });
             Console.WriteLine(passed+" C# core checks passed. Unity rendering and Web builds require the Editor.");return 0;
         }
@@ -394,12 +450,33 @@ static class CoreChecks
     static GameSimulation BossFight()
     {
         var g=Fresh();g.Combat.Enemies.Clear();g.State.flags.Add(BossEncounter.RoadFlag);g.RefreshSolids();
-        g.Player.x=BossEncounter.Trigger;g.Player.y=BossEncounter.Floor-g.Player.h;g.Player.invulnerable=1000;Tick(g,1,new Controls());return g;
+        g.Player.x=BossEncounter.Trigger;g.Player.y=BossEncounter.Floor-g.Player.h;g.Player.invulnerable=1000;g.Boss.Reseed(17);Tick(g,1,new Controls());return g;
     }
     static void BossAt(GameSimulation g,BossSpell spell,float clock)
     {
         for(int i=0;i<6000;i++)
-        {if(g.Boss.Casting&&g.Boss.Spell==spell&&g.Boss.Clock>=clock)return;g.Update(1f/120,new Controls());g.Events.Clear();}
+        {
+            if(g.Boss.Casting&&g.Boss.Spell==spell&&g.Boss.Clock>=clock)return;
+            if(Math.Abs(g.Player.Center-g.Boss.Body.Center)<500)g.Player.x=g.Boss.Body.Center<(BossEncounter.Left+BossEncounter.Right)/2?BossEncounter.Right-100:BossEncounter.Left+80;
+            g.Update(1f/120,new Controls());g.Events.Clear();
+        }
         throw new Exception("Boss never reached "+spell+" at "+clock);
+    }
+    static void TriggerTransformation(GameSimulation g)
+    {
+        g.State.equipped.sword="rusted-sword";
+        for(int i=0;i<90&&!g.Boss.Transforming;i++)
+        {g.Player.x=g.Boss.Body.x-45;g.Player.y=g.Boss.Body.Feet-g.Player.h;g.Player.facing=1;g.Begin("swing");g.Player.action.time=.30f;g.Boss.Update(.001f);}
+        Assert(g.Boss.Transforming,"Could not reach half health through sword hits");
+    }
+    static string SpellOrder(int seed)
+    {
+        var g=BossFight();g.Boss.Reseed(seed);var order=new System.Collections.Generic.List<int>();
+        for(int i=0;i<9000&&order.Count<5;i++)
+        {
+            if(Math.Abs(g.Player.Center-g.Boss.Body.Center)<500)g.Player.x=g.Boss.Body.Center<(BossEncounter.Left+BossEncounter.Right)/2?BossEncounter.Right-100:BossEncounter.Left+80;
+            g.Events.Clear();g.Update(1f/120,new Controls());foreach(var e in g.Events)if(e.type=="boss-cast"&&g.Boss.Spell!=BossSpell.Repulse)order.Add((int)g.Boss.Spell);
+        }
+        Assert(order.Count==5&&new System.Collections.Generic.HashSet<int>(order).Count==5,"Shuffled deck omitted an attack");return string.Join(",",order.ConvertAll(v=>v.ToString()).ToArray());
     }
 }

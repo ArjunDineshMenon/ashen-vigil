@@ -77,8 +77,8 @@ namespace AshenVigil.Core
     }
     public struct Controls
     {
-        public bool left,right,up,down,sprint,jump,jumpRelease,dash,attack,interact,heal,special;
-        public void ClearEdges(){jump=jumpRelease=dash=attack=interact=heal=special=false;}
+        public bool left,right,up,down,sprint,jump,jumpRelease,dash,attack,interact,heal,special,skip;
+        public void ClearEdges(){jump=jumpRelease=dash=attack=interact=heal=special=skip=false;}
     }
     public class ActionState
     {

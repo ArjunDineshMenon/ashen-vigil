@@ -3,11 +3,11 @@ using System.Collections.Generic;
 
 namespace AshenVigil.Core
 {
-    public enum BossSpell { CursedBolts, BoneEruption, TentacleSweep, HungerRitual, FallingEmbers }
-    public enum HazardKind { Bolt, Bone, Ember }
+    public enum BossSpell { CursedBolts, BoneEruption, TentacleSweep, HungerRitual, FallingEmbers, Repulse }
+    public enum HazardKind { Bolt, Bone, Ember, Shockwave }
     public sealed class BossHazard
     {
-        public bool alive;
+        public bool alive,impact,spent;
         public HazardKind kind;
         public string id;
         public float x,y,vx,vy,age,delay,life,radius;
@@ -17,11 +17,12 @@ namespace AshenVigil.Core
     public sealed class BossEncounter
     {
         public const float Left=17980,Right=20140,Floor=1460,Trigger=18070;
-        public const int MaxHealth=1600;
+        public const int MaxHealth=2800;
+        public const float TransformationDuration=4.5f;
         public const string VictoryFlag="gatekeeper-defeated",RoadFlag="boss-road-open";
         readonly GameSimulation game;
-        public readonly Body Body=new Body{w=180,h=300};
-        public readonly BossHazard[] Hazards=new BossHazard[24];
+        public readonly Body Body=new Body{w=230,h=350};
+        public readonly BossHazard[] Hazards=new BossHazard[64];
         public int Health {get;private set;}
         public bool Active {get;private set;}
         public bool Defeated {get;private set;}
@@ -31,12 +32,21 @@ namespace AshenVigil.Core
         public float TargetX {get;private set;}
         public float TargetY {get;private set;}
         public float DefeatTime {get;private set;}
-        float cooldown;
-        int sequence,serial;
-        bool committed,contactSpent;
-        public float Windup {get{return Spell==BossSpell.CursedBolts?1.15f:Spell==BossSpell.BoneEruption?1.25f:Spell==BossSpell.TentacleSweep?1.35f:Spell==BossSpell.HungerRitual?1.6f:1.4f;}}
-        public float Duration {get{return Spell==BossSpell.CursedBolts?.65f:Spell==BossSpell.BoneEruption?.8f:Spell==BossSpell.TentacleSweep?.5f:Spell==BossSpell.HungerRitual?1.8f:1.2f;}}
-        public float Recovery {get{return Spell==BossSpell.TentacleSweep?1.8f:Spell==BossSpell.HungerRitual||Spell==BossSpell.FallingEmbers?2f:1.5f;}}
+        public bool Transforming {get;private set;}
+        public bool Enraged {get;private set;}
+        public bool Jumping {get;private set;}
+        public float TransformTime {get;private set;}
+        public float Impact {get;private set;}
+        public float CloseTime {get;private set;}
+        public float LandingCompression {get;private set;}
+        float cooldown,repulseCooldown,jumpCooldown;
+        int serial,bagIndex=5,lastSpell=-1;
+        readonly int[] bag={0,1,2,3,4};
+        Random random=new Random();
+        bool committed,released,contactSpent;
+        public float Windup {get{return (Spell==BossSpell.Repulse?.28f:Spell==BossSpell.HungerRitual?1.1f:Spell==BossSpell.FallingEmbers?.75f:.72f)*(Enraged?.78f:1);}}
+        public float Duration {get{return Spell==BossSpell.Repulse?.3f:Spell==BossSpell.CursedBolts?.85f:Spell==BossSpell.BoneEruption?.95f:Spell==BossSpell.TentacleSweep?.55f:Spell==BossSpell.HungerRitual?1.5f:2.5f;}}
+        public float Recovery {get{return (Spell==BossSpell.Repulse?.55f:Spell==BossSpell.HungerRitual?1.2f:1.05f)*(Enraged?.65f:1);}}
         public bool Attacking {get{return Casting&&Clock>=Windup&&Clock<Windup+Duration;}}
         public bool Recovering {get{return Casting&&Clock>=Windup+Duration;}}
         public BossEncounter(GameSimulation game)
@@ -44,15 +54,32 @@ namespace AshenVigil.Core
         public void Reset()
         {
             Active=Casting=false;Defeated=game.State.flags.Contains(VictoryFlag);Health=Defeated?0:MaxHealth;
-            Clock=0;DefeatTime=Defeated?99:0;cooldown=1.3f;sequence=serial=0;ClearHazards();
-            Body.x=18720;Body.y=Floor-Body.h;Body.facing=-1;Body.vx=0;
+            Clock=TransformTime=CloseTime=Impact=LandingCompression=0;DefeatTime=Defeated?99:0;cooldown=1;serial=0;bagIndex=5;lastSpell=-1;ClearHazards();
+            Enraged=Transforming=Jumping=false;repulseCooldown=0;jumpCooldown=2;
+            random=new Random(unchecked(Environment.TickCount+game.State.deaths*7919));
+            Body.w=230;Body.h=350;Body.x=18720;Body.y=Floor-Body.h;Body.facing=-1;Body.vx=Body.vy=0;Body.grounded=true;
         }
         void ClearHazards(){foreach(var h in Hazards)h.alive=false;}
-        public void Abort(){Active=Casting=false;ClearHazards();game.RefreshSolids();}
+        public void Abort(){Active=Casting=Transforming=Jumping=false;ClearHazards();game.RefreshSolids();}
+        public void Reseed(int seed){random=new Random(seed);bagIndex=5;lastSpell=-1;}
+        public void SkipTransformation(){if(Transforming&&TransformTime>=.5f)FinishTransformation();}
+        void FinishTransformation()
+        {
+            float center=Body.Center,feet=Body.Feet;Body.w=276;Body.h=420;Body.x=center-Body.w/2;Body.y=feet-Body.h;
+            Transforming=false;Enraged=true;TransformTime=TransformationDuration;cooldown=.8f;game.Player.invulnerable=Math.Max(game.Player.invulnerable,1);game.Emit("boss-enraged");Impact=1;
+        }
+        void Transform()
+        {
+            Transforming=true;TransformTime=0;Casting=false;ClearHazards();CloseTime=0;
+            if(!Jumping)Body.vx=0;
+            game.Player.action=null;game.Player.vx=game.Player.vy=game.Player.knockback=0;game.EndFocus();game.Emit("boss-transform");
+        }
         public void Update(float dt)
         {
+            Impact=Math.Max(0,Impact-dt*2.5f);LandingCompression=Math.Max(0,LandingCompression-dt*3);
             if(Defeated){DefeatTime+=dt;return;}
             if(game.Dead)return;
+            if(Transforming){TransformTime+=dt;MoveBody(dt);if(TransformTime>=TransformationDuration)FinishTransformation();return;}
             var p=game.Player;
             if(!Active)
             {
@@ -66,77 +93,138 @@ namespace AshenVigil.Core
             {
                 p.action.hits.Add("gatekeeper");int damage=CombatSystem.PlayerDamage(game);
                 Health=Math.Max(0,Health-damage);game.Emit("enemy-hit");
+                if(!Enraged&&Health<=MaxHealth/2){Health=MaxHealth/2;Transform();return;}
                 if(Health==0){Win();return;}
             }
+            repulseCooldown=Math.Max(0,repulseCooldown-dt);jumpCooldown=Math.Max(0,jumpCooldown-dt);
+            float proximity=Math.Abs(p.Center-Body.Center);
+            CloseTime=proximity<250&&Math.Abs(p.Feet-Body.Feet)<150?CloseTime+dt:Math.Max(0,CloseTime-dt*2);
+            if(!Jumping&&CloseTime>(Enraged?1.5f:2.2f)&&repulseCooldown<=0)
+            {StartSpell(BossSpell.Repulse);CloseTime=0;repulseCooldown=5;}
+            if(Jumping){MoveBody(dt);for(int i=0;i<Hazards.Length;i++)UpdateHazard(Hazards[i],dt);return;}
             if(Casting)
             {
                 Clock+=dt;
                 if(!committed)
                 {
-                    TargetX=Maths.Clamp(p.Center+p.vx*.15f,Left+90,Right-90);TargetY=p.Feet-p.h*.6f;
+                    TargetX=Maths.Clamp(p.Center+p.vx*(Enraged?.24f:.15f),Left+90,Right-90);TargetY=p.Feet-p.h*.6f;
                     Body.facing=TargetX>=Body.Center?1:-1;
-                    if(Clock>=Windup-.45f){committed=true;PrepareHazards();}
+                    if(Clock>=Windup-.12f)committed=true;
                 }
+                if(!released&&Clock>=Windup){released=true;PrepareHazards();game.Emit("boss-release");}
                 if(Attacking&&Spell==BossSpell.HungerRitual)
                 {
                     float distance=Math.Abs(Body.Center-p.Center);
-                    if(distance<520&&distance>65)p.knockback+=Math.Sign(Body.Center-p.Center)*110*dt;
-                    if(Clock>=Windup+Duration-.22f&&!contactSpent&&distance<135&&Math.Abs(p.Feet-Floor)<190)
-                        Contact("hunger",32);
+                    if(distance<750&&distance>65)p.knockback+=Math.Sign(Body.Center-p.Center)*(Enraged?230:170)*dt;
+                    if(Clock>=Windup+Duration-.22f&&!contactSpent&&distance<210&&Math.Abs(p.Feet-Floor)<240)
+                        Contact("hunger",38);
                 }
-                if(Attacking&&Spell==BossSpell.TentacleSweep&&!contactSpent&&CombatSystem.Hits(Sweep(),p))Contact("sweep",26);
-                if(Clock>=Windup+Duration+Recovery){Casting=false;cooldown=.45f;}
+                if(Attacking&&Spell==BossSpell.Repulse&&!contactSpent&&proximity<360&&Math.Abs(p.Feet-Body.Feet)<220)
+                {
+                    contactSpent=true;int direction=p.Center<Body.Center?-1:1;
+                    if(game.Combat.Receive("keeper:"+serial+":repulse",Damage(14),direction)=="hit")
+                    {p.vx=direction*980;p.vy=-360;p.knockback=direction*150;p.grounded=false;p.stagger=.65f;Impact=.75f;game.Emit("boss-impact");}
+                }
+                if(Attacking&&Spell==BossSpell.TentacleSweep&&!contactSpent&&CombatSystem.Hits(Sweep(),p))Contact("sweep",30);
+                if(Clock>=Windup+Duration+Recovery){Casting=false;cooldown=Enraged?.15f:.25f;}
             }
             else
             {
                 cooldown-=dt;float dx=p.Center-Body.Center;Body.facing=dx>=0?1:-1;
-                Body.vx=Math.Abs(dx)>165?Math.Sign(dx)*75:0;
-                Body.x=Maths.Clamp(Body.x+Body.vx*dt,Left+180,Right-Body.w-180);
-                if(cooldown<=0)StartSpell((BossSpell)(sequence++%5));
+                float desired=Math.Abs(dx)>185?Math.Sign(dx)*(Enraged?185:110):0;
+                Body.vx+=Maths.Clamp(desired-Body.vx,-380*dt,380*dt);MoveBody(dt);
+                if(cooldown<=0)
+                {
+                    if(jumpCooldown<=0&&random.NextDouble()<(Enraged?.65:.40))BeginJump();
+                    else StartSpell(NextSpell());
+                }
             }
             for(int i=0;i<Hazards.Length;i++)UpdateHazard(Hazards[i],dt);
         }
         void StartSpell(BossSpell spell)
-        {Spell=spell;Clock=0;Casting=true;committed=contactSpent=false;serial++;Body.vx=0;game.Emit("boss-cast");}
+        {Spell=spell;Clock=0;Casting=true;committed=released=contactSpent=false;serial++;Body.vx=0;game.Emit("boss-cast");}
+        int Damage(int amount){return (int)Math.Round(amount*(Enraged?1.35f:1));}
+        BossSpell NextSpell()
+        {
+            if(bagIndex>=5)
+            {
+                for(int i=4;i>0;i--){int j=random.Next(i+1),v=bag[i];bag[i]=bag[j];bag[j]=v;}
+                if(bag[0]==lastSpell){int v=bag[0];bag[0]=bag[1];bag[1]=v;}bagIndex=0;
+            }
+            lastSpell=bag[bagIndex++];return (BossSpell)lastSpell;
+        }
+        void BeginJump()
+        {
+            Jumping=true;Casting=false;Body.grounded=false;Body.vy=Enraged?-790:-700;
+            float target=Maths.Clamp(game.Player.Center+(random.Next(2)==0?-240:240),Left+220,Right-220);
+            Body.vx=Maths.Clamp((target-Body.Center)/(2*-Body.vy/1700),-680,680);jumpCooldown=Enraged?2.7f:4;game.Emit("boss-jump");
+        }
+        void MoveBody(float dt)
+        {
+            Body.x=Maths.Clamp(Body.x+Body.vx*dt,Left+100,Right-Body.w-100);
+            if(!Jumping)return;
+            Body.vy+=1700*dt;Body.y+=Body.vy*dt;
+            if(Body.Feet>=Floor)
+            {
+                Body.y=Floor-Body.h;Body.vx=Body.vy=0;Body.grounded=true;Jumping=false;LandingCompression=1;Impact=1;cooldown=.28f;
+                game.Emit("boss-land");serial++;
+                if(!Transforming)Spawn(HazardKind.Shockwave,Body.Center,Floor-15,0,0,0,.45f,50,28,0);
+            }
+        }
         void PrepareHazards()
         {
-            for(int i=0;i<3;i++)
+            int count=Spell==BossSpell.FallingEmbers?14:Enraged?7:5;
+            for(int i=0;i<count;i++)
             {
                 if(Spell==BossSpell.CursedBolts)
                 {
-                    float x=Body.Center+Body.facing*88,y=Floor-150,dx=TargetX-x,dy=TargetY-y,d=Math.Max(1,Maths.Distance(dx,dy));
-                    Spawn(HazardKind.Bolt,x,y,dx/d*430,dy/d*430,.45f+i*.20f,3.5f,12,18,i);
+                    float x=Body.Center+Body.facing*100,y=Body.Feet-175,angle=(float)Math.Atan2(TargetY-y,TargetX-x)+(i-count/2)*.14f,speed=Enraged?600:510;
+                    Spawn(HazardKind.Bolt,x,y,Maths.Cos(angle)*speed,Maths.Sin(angle)*speed,i*.09f,3.5f,Enraged?35:28,24,i);
                 }
-                if(Spell==BossSpell.BoneEruption)Spawn(HazardKind.Bone,Maths.Clamp(TargetX+(i-1)*135,Left+65,Right-65),Floor,0,0,.45f+i*.16f,.48f,22,22,i);
-                if(Spell==BossSpell.FallingEmbers)Spawn(HazardKind.Ember,Maths.Clamp(TargetX+(i-1)*190,Left+65,Right-65),Floor-520,0,420,.45f+i*.27f,2,24,24,i);
+                if(Spell==BossSpell.BoneEruption)Spawn(HazardKind.Bone,Maths.Clamp(TargetX,Left+65+count/2*165,Right-65-count/2*165)+(i-count/2)*165,Floor,0,0,i*.10f,.55f,34,28,i);
+                if(Spell==BossSpell.FallingEmbers)
+                {
+                    // Every lane of the arena is covered over the shower, in staggered timing.
+                    float x=Left+85+i*(Right-Left-170)/(count-1);
+                    Spawn(HazardKind.Ember,x,Floor-900,random.Next(-28,29),Enraged?330:260,(float)random.NextDouble()*.85f,3.5f,Enraged?88:72,34,i);
+                }
             }
         }
         void Spawn(HazardKind kind,float x,float y,float vx,float vy,float delay,float life,float radius,int damage,int index)
         {
             foreach(var h in Hazards)if(!h.alive)
-            {h.alive=true;h.kind=kind;h.x=x;h.y=y;h.vx=vx;h.vy=vy;h.age=0;h.delay=delay;h.life=life;h.radius=radius;h.damage=damage;h.id="keeper:"+serial+":"+index;break;}
+            {h.alive=true;h.impact=h.spent=false;h.kind=kind;h.x=x;h.y=y;h.vx=vx;h.vy=vy;h.age=0;h.delay=delay;h.life=life;h.radius=radius;h.damage=Damage(damage);h.id="keeper:"+serial+":"+index;break;}
         }
         void UpdateHazard(BossHazard h,float dt)
         {
             if(!h.alive)return;h.age+=dt;if(h.age<h.delay)return;
             if(h.age>=h.delay+h.life){h.alive=false;return;}
-            float x=h.x,y=h.y;h.x+=h.vx*dt;h.y+=h.vy*dt;
-            Strike strike=h.kind==HazardKind.Bone?new Strike{x=h.x,y=Floor,ex=h.x,ey=Floor-130,pad=h.radius}:
+            float x=h.x,y=h.y;
+            if(h.kind==HazardKind.Ember&&!h.impact)h.vy+=680*dt;
+            h.x+=h.vx*dt;h.y+=h.vy*dt;
+            if(h.kind==HazardKind.Ember&&!h.impact&&h.y>=Floor-h.radius*.3f)
+            {h.impact=true;h.x=Maths.Clamp(h.x,Left,Right);h.y=Floor-12;h.vx=h.vy=0;h.age=h.delay=0;h.life=.35f;h.radius*=1.25f;Impact=Math.Max(Impact,.6f);game.Emit("boss-impact");}
+            if(h.kind==HazardKind.Shockwave)h.radius=50+(h.age-h.delay)*620;
+            Strike strike=h.kind==HazardKind.Bone?new Strike{x=h.x,y=Floor,ex=h.x,ey=Floor-210,pad=h.radius}:
                 new Strike{x=x,y=y,ex=h.x,ey=h.y,pad=h.radius};
-            if(CombatSystem.Hits(strike,game.Player))
-            {game.Combat.Receive(h.id,h.damage,h.x<game.Player.Center?1:-1);h.alive=false;}
-            if(h.kind!=HazardKind.Bone&&(h.y>Floor+15||h.x<Left||h.x>Right))h.alive=false;
+            if(h.kind==HazardKind.Shockwave)strike=new Strike{x=h.x-h.radius,y=Floor-20,ex=h.x+h.radius,ey=Floor-20,pad=18};
+            if(!h.spent&&CombatSystem.Hits(strike,game.Player))
+            {
+                h.spent=true;game.Combat.Receive(h.id,h.damage,h.x<game.Player.Center?1:-1);
+                if(h.kind==HazardKind.Bolt)h.alive=false;
+            }
+            if(h.kind==HazardKind.Bolt&&(h.y>Floor+15||h.x<Left||h.x>Right))h.alive=false;
         }
         void Contact(string name,int damage)
-        {contactSpent=true;game.Combat.Receive("keeper:"+serial+":"+name,damage,Body.Center<game.Player.Center?1:-1);}
+        {contactSpent=true;game.Combat.Receive("keeper:"+serial+":"+name,Damage(damage),Body.Center<game.Player.Center?1:-1);Impact=Math.Max(Impact,.35f);}
         public Strike Sweep()
         {
-            float t=Maths.Clamp((Clock-Windup)/Duration,0,1),length=90+Maths.Sin(t*(float)Math.PI)*240;
-            return new Strike{x=Body.Center,y=Floor-34,ex=Body.Center+Body.facing*length,ey=Floor-34,pad=16};
+            float t=Maths.Clamp((Clock-Windup)/Duration,0,1),length=130+Maths.Sin(t*(float)Math.PI)*330;
+            return new Strike{x=Body.Center,y=Body.Feet-40,ex=Body.Center+Body.facing*length,ey=Body.Feet-40,pad=23};
         }
         void Win()
         {
-            Active=Casting=false;Defeated=true;DefeatTime=0;ClearHazards();
+            Active=Casting=Jumping=false;Defeated=true;DefeatTime=0;ClearHazards();Impact=1;
             if(!game.State.flags.Contains(VictoryFlag))
             {game.State.flags.Add(VictoryFlag);game.State.finished=true;game.CollectWill(60);game.State.heals+=2;}
             game.RefreshSolids();game.Emit("boss-victory");game.Emit("save");
