@@ -31,7 +31,7 @@ namespace AshenVigil.Unity
                 r.color=new Color(.22f,.3f,.35f,.7f);
                 forest.Add(new Parallax{sprite=r,x=x,y=650,w=height*.8f,h=height,depth=.45f});
             }
-            for(int x=8400;x<18400;x+=1150)Prop("vaults",x,1480,1300,940,-65,new Color(.48f,.55f,.6f,1));
+            for(int x=8400;x<game.World.width+600;x+=1150)Prop("vaults",x,1480,1300,940,-65,new Color(.48f,.55f,.6f,1));
             foreach(var o in game.World.objects)Object(o);
             foreach(var l in game.World.ladders)
             {
@@ -99,7 +99,7 @@ namespace AshenVigil.Unity
                 case "corpse":r=Prop("bones",o.x,o.y,85,27,15);break;
                 case "bones":r=Prop("bones",o.x,o.y,o.w,65,15);break;
                 case "door":r=Prop("iron-gate",o.x,o.y,160,260,35);conditions.Add(new Conditional{go=r.gameObject,flag="dungeon-open",inverse=true});break;
-                case "seal":r=Prop("sealed-door",o.x,o.y,620,780,-10);break;
+                case "seal":r=Prop("sealed-door",o.x,o.y,620,780,-10);conditions.Add(new Conditional{go=r.gameObject,flag=BossEncounter.RoadFlag,inverse=true});break;
                 case "sanctuary":r=Prop("burial-bay",o.x,o.y,430,430,-20);break;
                 case "bell":r=Prop("bell",o.x,o.y-65,78,96,20);break;
                 case "lever":r=Prop("solid",o.x,o.y-8,9,40,40,new Color(.6f,.46f,.25f));r.transform.rotation=Quaternion.Euler(0,0,-30);break;

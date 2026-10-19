@@ -12,6 +12,7 @@ namespace AshenVigil.Unity
         ArtLibrary art;
         WorldView world;
         KnightView traveler;
+        GatekeeperView keeper;
         CharacterGeometry characters;
         readonly List<ActorView> enemies=new List<ActorView>();
         readonly List<SpriteRenderer> arrows=new List<SpriteRenderer>();
@@ -29,6 +30,9 @@ namespace AshenVigil.Unity
         bool low,sound;
         bool reviewing;
         PlayerReview review;
+        BossPlayerReview bossReview;
+        bool practice;
+        string pilgrimageSnapshot;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -40,7 +44,8 @@ namespace AshenVigil.Unity
             try
             {
                 Application.targetFrameRate=60;QualitySettings.vSyncCount=1;
-                reviewing=Array.IndexOf(Environment.GetCommandLineArgs(),"-vigil-review")>=0;
+                bool reviewBoss=Array.IndexOf(Environment.GetCommandLineArgs(),"-vigil-boss-review")>=0;
+                reviewing=reviewBoss||Array.IndexOf(Environment.GetCommandLineArgs(),"-vigil-review")>=0;
                 low=PlayerPrefs.GetInt("ashen-vigil-unity-low",0)==1;
                 art=new ArtLibrary();characters=new CharacterGeometry();parchment=Resources.Load<Texture2D>("Art/parchment");leather=Resources.Load<Texture2D>("Art/leather");
                 var cameraObject=new GameObject("Graveyard Camera");cameraObject.transform.SetParent(transform);
@@ -53,18 +58,19 @@ namespace AshenVigil.Unity
                 SaveData save=null;
                 try{if(!reviewing&&PlayerPrefs.HasKey(SaveKey))save=JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(SaveKey));}catch(Exception e){Debug.LogWarning("Save could not be read: "+e.Message);}
                 StartWorld(save);
-                if(reviewing){review=new PlayerReview(game);menu="";}
+                if(reviewing){if(reviewBoss)bossReview=new BossPlayerReview(game);else review=new PlayerReview(game);menu="";}
             }
             catch(Exception e){failure="The graveyard could not be opened.\n"+e.Message;Debug.LogException(e);}
         }
         void StartWorld(SaveData state)
         {
-            if(world!=null)world.Dispose();if(traveler!=null)traveler.Dispose();
+            if(world!=null)world.Dispose();if(traveler!=null)traveler.Dispose();if(keeper!=null)keeper.Dispose();
             foreach(var e in enemies)e.Dispose();enemies.Clear();
             foreach(var a in arrows)Destroy(a.gameObject);arrows.Clear();
             var data=Resources.Load<TextAsset>("World/graveyard");if(data==null)throw new InvalidOperationException("World/graveyard.json is missing.");
             game=new GameSimulation(JsonUtility.FromJson<WorldData>(data.text),state);
             world=new WorldView(transform,art,game);traveler=new KnightView(transform,characters,art,"Knight");
+            keeper=new GatekeeperView(transform,characters,art);
             foreach(var z in game.Combat.Enemies)enemies.Add(new ActorView(transform,art,z.id,160));
             for(int i=0;i<24;i++)arrows.Add(art.Create(transform,"Arrow "+i,"arrow",190));
             cameraX=game.Player.Center+110;cameraY=game.Player.y-80;
@@ -90,6 +96,7 @@ namespace AshenVigil.Unity
                     sprint=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift),jump=Input.GetKeyDown(KeyCode.Space),jumpRelease=Input.GetKeyUp(KeyCode.Space),
                     dash=Input.GetKeyDown(KeyCode.K)||Input.GetKeyDown(KeyCode.L),attack=Input.GetKeyDown(KeyCode.J),special=Input.GetKeyDown(KeyCode.V),interact=!closeInscription&&Input.GetKeyDown(KeyCode.E),heal=Input.GetKeyDown(KeyCode.Q)};
                 if(review!=null)input=review.Next();
+                if(bossReview!=null)input=bossReview.Next();
                 game.Update(Time.unscaledDeltaTime,input);
                 foreach(var e in game.Events)
                 {
@@ -99,6 +106,7 @@ namespace AshenVigil.Unity
                     if(e.type=="message"||e.type=="region"){message=e.text;messageUntil=Time.unscaledTime+3.5f;}
                     if(e.type=="respawn"){cameraX=game.Player.Center+110;cameraY=game.Player.y-80;}
                     if(e.type=="death"){menu="";messageUntil=inscriptionUntil=0;}
+                    if(e.type=="boss-start"){messageUntil=inscriptionUntil=0;}
                     if(e.type=="will")willPulse=.65f;
                     if(e.type=="will-prime"||e.type=="will-empty")willPulse=.45f;
                     // Combat communicates through movement, sound and impact, without subtitles.
@@ -114,13 +122,19 @@ namespace AshenVigil.Unity
             }
             displayWill=Mathf.Lerp(displayWill,game.State.will,1-Mathf.Exp(-Time.unscaledDeltaTime*7));willPulse=Mathf.Max(0,willPulse-Time.unscaledDeltaTime);
             float zoom=game.Player.grounded&&Math.Abs(game.Player.vx)<230?2.8f:3.25f;
+            if(game.Boss.Active)zoom=4.1f;
             view.orthographicSize=Mathf.Lerp(view.orthographicSize,zoom,1-Mathf.Exp(-Time.unscaledDeltaTime*3));
             float width=view.orthographicSize*200*view.aspect;
             float targetX=Mathf.Clamp(game.Player.Center+110+game.Player.vx*.25f,width/2,game.World.width-width/2);
             float targetY=Mathf.Clamp(game.Player.y-80,260,game.World.height-360);
+            if(game.Boss.Active)
+            {
+                targetX=Mathf.Clamp(game.Player.Center+Mathf.Clamp((game.Boss.Body.Center-game.Player.Center)*.5f,-220,220),BossEncounter.Left+width*.5f,BossEncounter.Right-width*.5f);
+                targetY=BossEncounter.Floor-250;
+            }
             cameraX=Mathf.Lerp(cameraX,targetX,1-Mathf.Exp(-Time.deltaTime*5));cameraY=Mathf.Lerp(cameraY,targetY,1-Mathf.Exp(-Time.deltaTime*4));
             view.transform.position=new Vector3(cameraX*.01f,-cameraY*.01f,-10);
-            world.Update(cameraX,cameraY,width,game.Time,low);traveler.Traveler(game);
+            world.Update(cameraX,cameraY,width,game.Time,low);traveler.Traveler(game);keeper.Update(game);
             for(int i=0;i<enemies.Count;i++)enemies[i].Zombie(game.Combat.Enemies[i],game);
             for(int i=0;i<arrows.Count;i++)
             {
@@ -131,7 +145,7 @@ namespace AshenVigil.Unity
         void SetMenu(string value){menu=value;selection=0;if(game!=null){game.ClearInput();if(value!="")game.EndFocus();}}
         void Save()
         {
-            if(game==null||reviewing)return;
+            if(game==null||reviewing||practice)return;
             try{PlayerPrefs.SetString(SaveKey,JsonUtility.ToJson(game.State));PlayerPrefs.Save();}
             catch(Exception e){message="Progress could not be saved on this device.";messageUntil=Time.unscaledTime+5;Debug.LogWarning(e.Message);}
         }
@@ -139,7 +153,7 @@ namespace AshenVigil.Unity
         void OnApplicationQuit(){Save();}
         void OnDestroy()
         {
-            if(world!=null)world.Dispose();if(traveler!=null)traveler.Dispose();foreach(var e in enemies)e.Dispose();
+            if(world!=null)world.Dispose();if(traveler!=null)traveler.Dispose();if(keeper!=null)keeper.Dispose();foreach(var e in enemies)e.Dispose();
             if(characters!=null)characters.Dispose();if(art!=null)art.Dispose();if(rustle!=null)Destroy(rustle);
             if(deathFont!=null)Destroy(deathFont);
         }
@@ -182,6 +196,20 @@ namespace AshenVigil.Unity
                 GUI.color=new Color(.24f,.25f,.30f,.96f);GUI.DrawTexture(new Rect(29,52,414,13),Texture2D.whiteTexture);
                 GUI.color=new Color(.015f,.03f,.065f,.95f);GUI.DrawTexture(new Rect(32,55,408,7),Texture2D.whiteTexture);
                 GUI.color=new Color(.12f+willPulse*.18f,.36f+willPulse*.3f,.85f);GUI.DrawTexture(new Rect(33,55,406*displayWill/100f,7),Texture2D.whiteTexture);GUI.color=Color.white;
+                if(practice)GUI.Label(new Rect(1010,30,250,35),"Practice · no save",hudStyle);
+                if(game.Boss.Active)
+                {
+                    GUI.Label(new Rect(275,576,730,30),"THE OSSUARY GATEKEEPER",hudStyle);
+                    GUI.color=new Color(.40f,.30f,.18f);GUI.DrawTexture(new Rect(275,611,730,17),Texture2D.whiteTexture);
+                    GUI.color=new Color(.075f,.035f,.045f);GUI.DrawTexture(new Rect(278,614,724,11),Texture2D.whiteTexture);
+                    GUI.color=new Color(.60f,.06f,.09f);GUI.DrawTexture(new Rect(278,614,724*game.Boss.Health/BossEncounter.MaxHealth,11),Texture2D.whiteTexture);GUI.color=Color.white;
+                }
+                if(game.Boss.Defeated&&game.Boss.DefeatTime<5)
+                {
+                    deathStyle.normal.textColor=new Color(.82f,.68f,.35f,Mathf.Clamp01(game.Boss.DefeatTime)*Mathf.Clamp01(5-game.Boss.DefeatTime));
+                    GUI.Label(new Rect(90,260,1100,130),"G A T E K E E P E R   F E L L",deathStyle);
+                    GUI.Label(new Rect(410,385,650,40),"Will restored · two healing draughts recovered",hudStyle);
+                }
                 GUI.Label(new Rect(30,665,1180,45),"A/D move   Shift run   Space jump   J combo   W+J sky   S+J low   V empower (50 Will)   K/L roll   E interact   Q heal",hudStyle);
                 if(game.Near!=null)GUI.Label(new Rect(450,612,600,35),"E · "+Prompt(game.Near),hudStyle);
                 if(Time.unscaledTime<messageUntil)
@@ -206,14 +234,16 @@ namespace AshenVigil.Unity
             if(cover)
             {
                 GUI.Label(new Rect(410,170,550,50),"THE FORSAKEN GRAVEYARD",hudStyle);
-                add("Enter the graveyard",()=>SetMenu(""));
+                add(practice?"Return to your pilgrimage":"Enter the graveyard",()=>{if(practice)EndPractice();else SetMenu("");});
+                add("Challenge the Gatekeeper · practice, no save",()=>StartPractice());
                 add("Through the mist · graphics",()=>SetMenu("graphics"));
             }
             else if(menu=="pause")
             {
                 add("Continue your vigil",()=>SetMenu(""));add("Relics · inventory",()=>SetMenu("inventory"));
                 add("The old road · map",()=>SetMenu("map"));add("Through the mist · graphics",()=>SetMenu("graphics"));
-                add("Begin a new pilgrimage",()=>SetMenu("reset"));add("Return to the cover",()=>SetMenu("title"));
+                if(practice){add("Restart practice",()=>StartPractice());add("Return to your pilgrimage",()=>EndPractice());}
+                else{add("Begin a new pilgrimage",()=>SetMenu("reset"));add("Return to the cover",()=>SetMenu("title"));}
             }
             else if(menu=="read")
             {
@@ -258,7 +288,16 @@ namespace AshenVigil.Unity
             GUI.Label(new Rect(300,605,700,32),"↑ / ↓ choose   Enter confirm   Esc return   O sound "+(sound?"on":"off"),cover?hudStyle:bodyStyle);
         }
         string MenuTitle(){return menu=="read"?readTitle:menu=="inventory"?"Relics of the forgotten":menu=="map"?"The old road":menu=="graphics"?"Through the mist":menu=="reset"?"A new pilgrimage":"The traveler’s journal";}
-        static string Prompt(WorldObject o){return o.type=="flame"?"Rest at the flame":o.type=="chest"?"Open chest":o.type=="key"?"Take the dungeon key":o.type=="inscription"?"Read inscription":o.type=="lever"?"Pull the lever":o.type=="bell"?"Ring the bell":o.type=="door"?"Open the ossuary":"Examine the seal";}
+        void StartPractice()
+        {
+            if(!practice){Save();pilgrimageSnapshot=JsonUtility.ToJson(game.State);}
+            practice=true;var state=new SaveData{checkpoint="keeper-flame",heals=5,will=100};
+            state.flags.Add(BossEncounter.RoadFlag);state.inventory.Add("rusted-sword");state.equipped.sword="rusted-sword";
+            StartWorld(state);SetMenu("");message="Practice encounter · your pilgrimage save is untouched";messageUntil=Time.unscaledTime+4;
+        }
+        void EndPractice()
+        {var state=JsonUtility.FromJson<SaveData>(pilgrimageSnapshot);practice=false;StartWorld(state);SetMenu("");}
+        static string Prompt(WorldObject o){return o.type=="flame"?"Rest at the flame":o.type=="chest"?"Open chest":o.type=="key"?"Take the dungeon key":o.type=="inscription"?"Read inscription":o.type=="lever"?"Pull the lever":o.type=="bell"?"Ring the bell":o.type=="door"?"Open the ossuary":"Touch the seal";}
         void SetQuality(bool value){low=value;PlayerPrefs.SetInt("ashen-vigil-unity-low",low?1:0);QualitySettings.antiAliasing=low?0:2;}
     }
 }

@@ -164,7 +164,7 @@ namespace AshenVigil.Unity.Editor
             }
             Debug.Log("ARM_MOTION_CHECKS_PASSED: full gait, bent elbows, sagittal plane and opposing swings in four orientations");
         }
-        static void Write(Camera cam,string path,int width,int height)
+        public static void Write(Camera cam,string path,int width,int height)
         {
             var rt=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32);rt.antiAliasing=2;
             cam.targetTexture=rt;cam.aspect=width/(float)height;cam.Render();RenderTexture.active=rt;
