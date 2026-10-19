@@ -65,6 +65,8 @@ namespace AshenVigil.Core
             float angle=SwordMotion.Angle(a),reach=SwordMotion.Get(a).reach;var origin=SwordMotion.Origin(p);
             return new Strike{x=origin.x,y=origin.y,ex=origin.x+Maths.Cos(angle)*reach*a.facing,ey=origin.y+Maths.Sin(angle)*reach,pad=7};
         }
+        public static int PlayerDamage(GameSimulation game)
+        {var a=game.Player.action;int normal=(int)((game.State.equipped.sword=="pilgrim-sword"?48:34)*SwordMotion.Get(a).damage);return normal*(a.empowered?4:1);}
         public static Strike? EnemyStrike(Enemy z)
         {
             var a=z.attack;if(a==null||a.move.id=="shot"||a.time<a.move.windup||a.time>=a.move.windup+a.move.active)return null;
@@ -106,7 +108,7 @@ namespace AshenVigil.Core
             if(game.Dead)return;
             if(blade.HasValue)foreach(var z in Enemies)
                 if(!z.dead&&!p.action.hits.Contains(z.id)&&Hits(blade.Value,z)&&!Wall(blade.Value.x,blade.Value.y,z.Center,z.y+24))
-                {p.action.hits.Add(z.id);int damage=(int)((game.State.equipped.sword=="pilgrim-sword"?48:34)*SwordMotion.Get(p.action).damage);Hurt(z,damage*(p.action.empowered?4:1),p.action.facing);}
+                {p.action.hits.Add(z.id);Hurt(z,PlayerDamage(game),p.action.facing);}
             foreach(var z in Enemies)
             {
                 if(z.dead){Corpse(z,dt);continue;}

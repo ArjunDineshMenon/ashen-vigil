@@ -13,6 +13,7 @@ namespace AshenVigil.Core
         public readonly List<Surface> Solids=new List<Surface>();
         public readonly List<GameEvent> Events=new List<GameEvent>();
         public readonly CombatSystem Combat;
+        public readonly BossEncounter Boss;
         public ClothSimulation Cape=new ClothSimulation();
         public float Time;
         public bool Dead {get;private set;}
@@ -33,8 +34,8 @@ namespace AshenVigil.Core
 
         public GameSimulation(WorldData world,SaveData state=null)
         {
-            World=world;State=Sanitize(state);RefreshSolids();Player=MakePlayer();
-            Combat=new CombatSystem(this);Region=World.RegionAt(Player.Center,Player.Feet);
+            World=BossWorld.Expand(world);State=Sanitize(state);RefreshSolids();Player=MakePlayer();
+            Combat=new CombatSystem(this);Boss=new BossEncounter(this);Region=World.RegionAt(Player.Center,Player.Feet);
         }
         SaveData Sanitize(SaveData s)
         {
@@ -44,7 +45,8 @@ namespace AshenVigil.Core
             s.equipped=s.equipped??new Equipment();
             s.inventory.RemoveAll(id=>Array.Find(World.items,i=>i.id==id)==null);
             s.opened.RemoveAll(id=>Array.Find(World.objects,o=>o.id==id)==null);
-            s.flags.RemoveAll(id=>id!="dungeon-open"&&id!="shortcut-open"&&id!="bell-rung");
+            s.flags.RemoveAll(id=>id!="dungeon-open"&&id!="shortcut-open"&&id!="bell-rung"&&id!=BossEncounter.RoadFlag&&id!=BossEncounter.VictoryFlag);
+            s.finished=s.flags.Contains(BossEncounter.VictoryFlag);
             s.visited.RemoveAll(id=>Array.Find(World.regions,r=>r.id==id)==null);
             if(Array.Find(World.objects,o=>o.id==s.checkpoint&&o.type=="flame")==null)s.checkpoint=null;
             if(!s.inventory.Contains(s.equipped.sword)||Array.Find(World.items,i=>i.id==s.equipped.sword&&i.slot=="sword")==null)s.equipped.sword=null;
@@ -58,6 +60,7 @@ namespace AshenVigil.Core
             Solids.Clear();
             foreach(var s in World.platforms)if(string.IsNullOrEmpty(s.flag)||State.flags.Contains(s.flag))Solids.Add(s);
             foreach(var s in World.gates)if(!State.flags.Contains(s.flag))Solids.Add(s);
+            if(Boss!=null&&Boss.Active)Solids.Add(new Surface{id="keeper-arena-lock",x=BossEncounter.Left,y=-1000,w=40,h=2460,kind="wall"});
         }
         Body MakePlayer()
         {
@@ -206,6 +209,7 @@ namespace AshenVigil.Core
             p.lean+=(targetLean-p.lean)*(1-(float)Math.Exp(-dt*12));
             if(p.y>World.height){Die();return;}
             Combat.Update(dt);if(Player!=p||Dead)return;
+            Boss.Update(dt);if(Dead)return;
             Cape.Update(dt,Time,p,BodyPose.Traveler(p,Time).CapeAnchor(p),Solids);
             if(input.heal)Heal();
             Region=World.RegionAt(p.Center,p.Feet);
@@ -295,7 +299,11 @@ namespace AshenVigil.Core
             if(o.type=="lever")
             {if(!State.flags.Contains("shortcut-open"))State.flags.Add("shortcut-open");RefreshSolids();Emit("message","The return chain is lowered. W / S to climb.");}
             if(o.type=="bell"){if(!State.flags.Contains("bell-rung"))State.flags.Add("bell-rung");Emit("message","The bell remembers. The graveyard answers.");}
-            if(o.type=="seal"){State.finished=true;Emit("read","Beyond this seal waits the Gatekeeper. His awakening is still to come.","The sealed road");}
+            if(o.type=="seal")
+            {
+                if(!State.flags.Contains(BossEncounter.RoadFlag)){State.flags.Add(BossEncounter.RoadFlag);RefreshSolids();Emit("message","The seal breaks. A flame waits beyond the gates.");}
+                else Emit("message",Boss.Defeated?"The Gatekeeper has fallen. The deeper road awaits.":"Cross the inner arch to face the Gatekeeper.");
+            }
             Emit("save");
         }
         public void Equip(string id)
@@ -316,6 +324,7 @@ namespace AshenVigil.Core
             Dead=true;DeathTime=0;State.health=0;State.deaths++;EndFocus();Near=null;
             Player.action=null;Player.specialReady=false;Player.vx=Player.vy=Player.knockback=Player.dash=0;Player.stagger=0;
             pending=new Controls();Emit("death");
+            Boss.Abort();
         }
         public void CollectWill(int amount)
         {State.will=(int)Maths.Clamp(State.will+Math.Max(0,amount),0,100);Emit("will");Emit("save");}
@@ -332,7 +341,7 @@ namespace AshenVigil.Core
         }
         public void Respawn(bool died)
         {
-            State.health=100;if(died)State.deaths++;Dead=false;DeathTime=0;Player=MakePlayer();Combat.Reset();Cape=new ClothSimulation();Near=null;pending=new Controls();EndFocus();Emit("save");Emit("respawn");
+            State.health=100;if(died)State.deaths++;Dead=false;DeathTime=0;Player=MakePlayer();Combat.Reset();Boss.Reset();RefreshSolids();Cape=new ClothSimulation();Near=null;pending=new Controls();EndFocus();Emit("save");Emit("respawn");
         }
     }
 }
