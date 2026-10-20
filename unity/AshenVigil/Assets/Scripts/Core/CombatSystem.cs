@@ -49,14 +49,14 @@ namespace AshenVigil.Core
         }
         public string Receive(string id,int damage,int direction)
         {
-            var p=game.Player;if(game.Dead)return "blocked";
+            var p=game.Player;if(game.Dead||game.Story.Active)return "blocked";
             if(p.weave>0&&p.weaveAttack==id)return "evaded";
             if(p.invulnerable>0)return "blocked";
             var a=p.action;
             if(a!=null&&a.kind=="dodge"&&!a.perfectUsed&&a.time>=.015f&&a.time<=.115f)
             {a.perfectUsed=true;p.weave=.12f;p.weaveAttack=id;game.PerfectFocus();game.Emit("perfect-dodge");return "evaded";}
-            game.Damage((int)Math.Round(damage*(string.IsNullOrEmpty(game.State.equipped.armor)?1:.85f)),direction);
-            if(game.Player==p&&!game.Dead){p.vx=direction*145;p.knockback=direction*35;}
+            game.Damage((int)Math.Round(damage*(game.State.equipped.armor=="cinder-armor"?.70f:string.IsNullOrEmpty(game.State.equipped.armor)?1:.85f)),direction);
+            if(game.Player==p&&!game.Dead&&!game.Story.Active){p.vx=direction*145;p.knockback=direction*35;}
             return "hit";
         }
         public static Strike? Blade(Body p)
@@ -66,7 +66,7 @@ namespace AshenVigil.Core
             return new Strike{x=origin.x,y=origin.y,ex=origin.x+Maths.Cos(angle)*reach*a.facing,ey=origin.y+Maths.Sin(angle)*reach,pad=7};
         }
         public static int PlayerDamage(GameSimulation game)
-        {var a=game.Player.action;int normal=(int)((game.State.equipped.sword=="pilgrim-sword"?48:34)*SwordMotion.Get(a).damage);return normal*(a.empowered?4:1);}
+        {var a=game.Player.action;int normal=(int)((game.State.equipped.sword=="rift-sword"?62:game.State.equipped.sword=="pilgrim-sword"?48:34)*SwordMotion.Get(a).damage);return normal*(a.empowered?4:1);}
         public static Strike? EnemyStrike(Enemy z)
         {
             var a=z.attack;if(a==null||a.move.id=="shot"||a.time<a.move.windup||a.time>=a.move.windup+a.move.active)return null;

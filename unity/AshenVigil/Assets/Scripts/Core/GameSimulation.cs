@@ -14,6 +14,7 @@ namespace AshenVigil.Core
         public readonly List<GameEvent> Events=new List<GameEvent>();
         public readonly CombatSystem Combat;
         public readonly BossEncounter Boss;
+        public readonly ExileStory Story;
         public ClothSimulation Cape=new ClothSimulation();
         public float Time;
         public bool Dead {get;private set;}
@@ -34,8 +35,8 @@ namespace AshenVigil.Core
 
         public GameSimulation(WorldData world,SaveData state=null)
         {
-            World=BossWorld.Expand(world);State=Sanitize(state);RefreshSolids();Player=MakePlayer();
-            Combat=new CombatSystem(this);Boss=new BossEncounter(this);Region=World.RegionAt(Player.Center,Player.Feet);
+            World=ExileWorld.Expand(BossWorld.Expand(world));State=Sanitize(state);RefreshSolids();Player=MakePlayer();
+            Combat=new CombatSystem(this);Boss=new BossEncounter(this);Story=new ExileStory(this);Region=World.RegionAt(Player.Center,Player.Feet);
         }
         SaveData Sanitize(SaveData s)
         {
@@ -45,7 +46,7 @@ namespace AshenVigil.Core
             s.equipped=s.equipped??new Equipment();
             s.inventory.RemoveAll(id=>Array.Find(World.items,i=>i.id==id)==null);
             s.opened.RemoveAll(id=>Array.Find(World.objects,o=>o.id==id)==null);
-            s.flags.RemoveAll(id=>id!="dungeon-open"&&id!="shortcut-open"&&id!="bell-rung"&&id!=BossEncounter.RoadFlag&&id!=BossEncounter.VictoryFlag);
+            s.flags.RemoveAll(id=>id!="dungeon-open"&&id!="shortcut-open"&&id!="bell-rung"&&id!=BossEncounter.RoadFlag&&id!=BossEncounter.VictoryFlag&&id!=ExileStory.Exiled&&id!=ExileStory.Gift);
             s.finished=s.flags.Contains(BossEncounter.VictoryFlag);
             s.visited.RemoveAll(id=>Array.Find(World.regions,r=>r.id==id)==null);
             if(Array.Find(World.objects,o=>o.id==s.checkpoint&&o.type=="flame")==null)s.checkpoint=null;
@@ -82,6 +83,8 @@ namespace AshenVigil.Core
         public void Update(float dt,Controls input)
         {
             if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0)return;
+            if(Story.Active)
+            {float elapsedStory=Math.Min(dt,.1f);Time+=elapsedStory;State.elapsed+=elapsedStory;Story.Update(elapsedStory,input.skip);pending=new Controls();accumulator=0;return;}
             if(Dead)
             {
                 // Death presentation uses real elapsed time, independently of perfect-dodge focus.
@@ -102,7 +105,7 @@ namespace AshenVigil.Core
                 input.jump=pending.jump;input.jumpRelease=pending.jumpRelease;input.dash=pending.dash;
                 input.attack=pending.attack;input.interact=pending.interact;input.heal=pending.heal;input.special=pending.special;input.skip=pending.skip;
                 Step((float)tick,input);pending=new Controls();input.ClearEdges();accumulator-=tick;
-                if(Dead){accumulator=0;break;}
+                if(Dead||Story.Active){accumulator=0;break;}
             }
         }
         void AdvanceAction(float dt,Controls input)
@@ -213,8 +216,8 @@ namespace AshenVigil.Core
             float targetLean=Maths.Clamp(p.vx/1700+(p.vx-oldVX)/dt/18000,-.32f,.32f);
             p.lean+=(targetLean-p.lean)*(1-(float)Math.Exp(-dt*12));
             if(p.y>World.height){Die();return;}
-            Combat.Update(dt);if(Player!=p||Dead)return;
-            Boss.Update(dt);if(Dead)return;
+            Combat.Update(dt);if(Player!=p||Dead||Story.Active)return;
+            Boss.Update(dt);if(Dead||Story.Active)return;
             Cape.Update(dt,Time,p,BodyPose.Traveler(p,Time).CapeAnchor(p),Solids);
             if(input.heal)Heal();
             Region=World.RegionAt(p.Center,p.Feet);
@@ -222,7 +225,8 @@ namespace AshenVigil.Core
             Near=null;float closest=83;
             foreach(var o in World.objects)
             {
-                if(o.type!="flame"&&o.type!="chest"&&o.type!="key"&&o.type!="inscription"&&o.type!="door"&&o.type!="lever"&&o.type!="bell"&&o.type!="seal")continue;
+                if(o.type!="flame"&&o.type!="chest"&&o.type!="key"&&o.type!="inscription"&&o.type!="door"&&o.type!="lever"&&o.type!="bell"&&o.type!="seal"&&o.type!="wizard"&&o.type!="return-rift"&&o.type!="exile-rift")continue;
+                if(o.type=="exile-rift"&&!Boss.Defeated&&!State.flags.Contains(ExileStory.Exiled))continue;
                 if(o.type=="chest"&&State.opened.Contains(o.id)||o.type=="key"&&State.inventory.Contains("dungeon-key"))continue;
                 float d=Math.Abs(o.x-p.Center);if(d<closest&&Math.Abs(o.y-p.Feet)<75){closest=d;Near=o;}
             }
@@ -276,6 +280,10 @@ namespace AshenVigil.Core
         }
         public void Interact(WorldObject o)
         {
+            if(o==null||Story.Active||Dead)return;
+            if(o.type=="wizard")Story.MeetWizard();
+            if(o.type=="return-rift")Story.Return();
+            if(o.type=="exile-rift"&&(Boss.Defeated||State.flags.Contains(ExileStory.Exiled)))Story.Arrive();
             if(o.type=="flame")
             {
                 if(Player.action!=null||!Player.grounded)return;
@@ -318,14 +326,15 @@ namespace AshenVigil.Core
         }
         public void Damage(int amount,int direction=0)
         {
-            if(Dead||Boss.Transforming||Player.invulnerable>0)return;
+            if(Dead||Story.Active||Boss.Transforming||Player.invulnerable>0)return;
             Player.action=null;Player.specialReady=false;Player.dash=0;Player.stagger=.5f;Player.hurtDirection=direction==0?-Player.facing:direction;
             Player.weave=0;Player.weaveAttack=null;EndFocus();State.health=Math.Max(0,State.health-amount);Player.invulnerable=.8f;Emit("hurt");
             if(State.health<=0)Die();
         }
         public void Die()
         {
-            if(Dead)return;
+            if(Dead||Story.Active)return;
+            if(Story.TryBanish())return;
             Dead=true;DeathTime=0;State.health=0;State.deaths++;EndFocus();Near=null;
             Player.action=null;Player.specialReady=false;Player.vx=Player.vy=Player.knockback=Player.dash=0;Player.stagger=0;
             pending=new Controls();Emit("death");

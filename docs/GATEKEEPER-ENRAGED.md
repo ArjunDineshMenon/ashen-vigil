@@ -1,5 +1,7 @@
 # Milestone 3 — The Gatekeeper unbound
 
+The subsequent [exile update](EXILE-AND-FURNACE.md) eases health, damage, recovery and close-range pressure. The numerical tuning below records milestone 3 before that revision.
+
 This replaces milestone 2's fixed spell rotation, warning markers and first-pass creature model. It implements the half-health transformation and the revised first phase requested on 19 October 2026. The portal defeat story and lava dungeon remain milestones 4 and 5.
 
 ## Fight changes

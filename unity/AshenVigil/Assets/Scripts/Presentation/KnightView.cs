@@ -220,7 +220,7 @@ namespace AshenVigil.Unity
             }
             else if(equipped&&!roll&&rest<.3f)sword.position=Bone("hand.R").position+direction*.07f;
             bool charged=equipped&&!game.Dead&&(p.specialReady||(swing&&a.empowered));
-            bladeProperties.SetColor("_Glow",charged?new Color(.06f,.46f,1.8f):Color.black);bladeRenderer.SetPropertyBlock(bladeProperties);
+            bladeProperties.SetColor("_Glow",charged?new Color(.06f,.46f,1.8f):game.State.equipped.sword=="rift-sword"?new Color(.025f,.10f,.22f):Color.black);bladeRenderer.SetPropertyBlock(bladeProperties);
             trail.startColor=charged?new Color(.15f,.65f,1,.9f):new Color(.78f,.88f,1,.68f);
             trail.endColor=charged?new Color(.04f,.20f,1,0):new Color(.8f,.9f,1,0);
             swordGlow.enabled=charged&&!roll&&rest<.3f;
@@ -230,7 +230,13 @@ namespace AshenVigil.Unity
                 ArtLibrary.Place(swordGlow,midpoint.x*100,-midpoint.y*100,14,reach*.85f,angle*face+face*Mathf.PI/2);
                 swordGlow.transform.position+=Vector3.back*1.08f;swordGlow.color=new Color(.08f,.48f,1,.32f+Mathf.Sin(game.Time*9)*.06f);
             }
-            if(game.Dead)
+            if(game.Story.Stage==ExileStage.Banishment)
+            {
+                sword.gameObject.SetActive(false);float t=game.Story.Clock;
+                root.RotateAround(root.position+Vector3.up*.35f,Vector3.forward,-face*Mathf.Clamp01((t-.7f)/.5f)*24);
+                root.localScale*=1-Mathf.Clamp01((t-4.2f)/1.3f)*.95f;
+            }
+            else if(game.Dead)
             {
                 sword.gameObject.SetActive(false);
                 root.RotateAround(new Vector3(root.position.x,root.position.y+.16f*size,root.position.z),Vector3.forward,-face*death*82);
@@ -242,7 +248,7 @@ namespace AshenVigil.Unity
                 root.RotateAround(pivot,Vector3.forward,-face*rotation);
             }
             bool perfect=roll&&a.perfectUsed;float glow=perfect?1:game.FocusRemaining>0?.4f:0;
-            properties.SetColor("_Glow",new Color(.55f,.045f,1)*glow);foreach(var renderer in renderers)renderer.SetPropertyBlock(properties);
+            properties.SetColor("_Glow",new Color(.55f,.045f,1)*glow);properties.SetFloat("_Ward",game.State.equipped.armor=="cinder-armor"?1:0);foreach(var renderer in renderers)renderer.SetPropertyBlock(properties);
             for(int index=0;index<reviewSkins.Count;index++)
             {
                 reviewSkins[index].BakeMesh(reviewMeshes[index],false);reviewRenderers[index].SetPropertyBlock(properties);

@@ -17,7 +17,7 @@ namespace AshenVigil.Core
     public sealed class BossEncounter
     {
         public const float Left=17980,Right=20140,Floor=1460,Trigger=18070;
-        public const int MaxHealth=2800;
+        public const int MaxHealth=2400;
         public const float TransformationDuration=4.5f;
         public const string VictoryFlag="gatekeeper-defeated",RoadFlag="boss-road-open";
         readonly GameSimulation game;
@@ -46,7 +46,7 @@ namespace AshenVigil.Core
         bool committed,released,contactSpent;
         public float Windup {get{return (Spell==BossSpell.Repulse?.28f:Spell==BossSpell.HungerRitual?1.1f:Spell==BossSpell.FallingEmbers?.75f:.72f)*(Enraged?.78f:1);}}
         public float Duration {get{return Spell==BossSpell.Repulse?.3f:Spell==BossSpell.CursedBolts?.85f:Spell==BossSpell.BoneEruption?.95f:Spell==BossSpell.TentacleSweep?.55f:Spell==BossSpell.HungerRitual?1.5f:2.5f;}}
-        public float Recovery {get{return (Spell==BossSpell.Repulse?.55f:Spell==BossSpell.HungerRitual?1.2f:1.05f)*(Enraged?.65f:1);}}
+        public float Recovery {get{return (Spell==BossSpell.Repulse?.7f:Spell==BossSpell.HungerRitual?1.5f:1.3f)*(Enraged?.75f:1);}}
         public bool Attacking {get{return Casting&&Clock>=Windup&&Clock<Windup+Duration;}}
         public bool Recovering {get{return Casting&&Clock>=Windup+Duration;}}
         public BossEncounter(GameSimulation game)
@@ -99,7 +99,7 @@ namespace AshenVigil.Core
             repulseCooldown=Math.Max(0,repulseCooldown-dt);jumpCooldown=Math.Max(0,jumpCooldown-dt);
             float proximity=Math.Abs(p.Center-Body.Center);
             CloseTime=proximity<250&&Math.Abs(p.Feet-Body.Feet)<150?CloseTime+dt:Math.Max(0,CloseTime-dt*2);
-            if(!Jumping&&CloseTime>(Enraged?1.5f:2.2f)&&repulseCooldown<=0)
+            if(!Jumping&&CloseTime>(Enraged?2.2f:3f)&&repulseCooldown<=0)
             {StartSpell(BossSpell.Repulse);CloseTime=0;repulseCooldown=5;}
             if(Jumping){MoveBody(dt);for(int i=0;i<Hazards.Length;i++)UpdateHazard(Hazards[i],dt);return;}
             if(Casting)
@@ -143,7 +143,7 @@ namespace AshenVigil.Core
         }
         void StartSpell(BossSpell spell)
         {Spell=spell;Clock=0;Casting=true;committed=released=contactSpent=false;serial++;Body.vx=0;game.Emit("boss-cast");}
-        int Damage(int amount){return (int)Math.Round(amount*(Enraged?1.35f:1));}
+        int Damage(int amount){return (int)Math.Round(amount*.85f*(Enraged?1.25f:1));}
         BossSpell NextSpell()
         {
             if(bagIndex>=5)

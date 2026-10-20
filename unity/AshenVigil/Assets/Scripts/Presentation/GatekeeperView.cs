@@ -117,7 +117,7 @@ namespace AshenVigil.Unity
         public void Update(GameSimulation game)
         {
             var boss=game.Boss;var body=boss.Body;float time=game.Time;
-            bool visible=game.Player.Center>17000;
+            bool visible=game.Player.Center>17000&&game.Player.Center<20740;
             root.gameObject.SetActive(visible);if(!visible)return;
             bool alive=!boss.Defeated||boss.DefeatTime<1.4f;creature.gameObject.SetActive(alive);
             gate.gameObject.SetActive(boss.Active);
@@ -141,6 +141,8 @@ namespace AshenVigil.Unity
                 if(boss.Jumping)end.y+=.6f+index*.12f;
                 if(boss.Attacking&&boss.Spell==BossSpell.TentacleSweep&&i==5)end=new Vector3(Mathf.Abs(boss.Sweep().ex-body.Center)*.01f/scale,.40f/scale,-.5f);
                 if(boss.Attacking&&boss.Spell==BossSpell.Repulse)end=new Vector3(side*(2.2f+index*.55f),.65f,-.5f);
+                if(game.Story.Stage==ExileStage.Banishment&&i>=4&&game.Story.Clock>.7f)
+                    end=creature.InverseTransformPoint(new Vector3((game.Player.Center+(i==4?24:-15))*.01f,-(game.Player.y+32)*.01f,-.9f));
                 limbs[i].Shape(start,new Vector3(side*(1.4f+index*.22f),2.0f+anticipation*.55f,index*.15f),new Vector3(end.x*1.15f,.65f+Mathf.Sin(phase)*.14f,end.z),end);
             }
             tail.Shape(new Vector3(-.3f,1.35f,.2f),new Vector3(-2.3f,1.65f,.45f),new Vector3(-3.05f,2.8f+Mathf.Sin(time)*.16f,.3f),new Vector3(-2.8f+Mathf.Sin(time*.7f)*.18f,4.05f,.1f));

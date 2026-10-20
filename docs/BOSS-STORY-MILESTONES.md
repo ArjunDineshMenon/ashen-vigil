@@ -1,13 +1,13 @@
 # Beyond the sealed road — delivery milestones
 
-Requested 19 October 2026. Complete and validate one milestone at a time. Milestones 1–3 are implemented and validated. The portal story and the new region remain planned work. See [the revised encounter and transformation](GATEKEEPER-ENRAGED.md).
+Requested 19 October 2026. Complete and validate one milestone at a time. Milestones 1–4 are implemented. The lava dungeon is next. See [the exile story and difficulty revision](EXILE-AND-FURNACE.md).
 
 | Milestone | Deliverable | Acceptance |
 | --- | --- | --- |
 | 1 — Knight combat (complete) | Two full-body slashes followed by a physical jumping cleave. V reserves 50 Will for one blue, empowered attack at 4× its normal damage. Retain sky and low combo families. | Feet brace; hips/shoulders turn; both hands drive the sword. Finisher leaves and lands on collision terrain. Empowerment applies to exactly one strike, including directional attacks. Existing map and dodge behavior pass. |
 | 2 — Gatekeeper encounter (complete) | Open the route beyond the seal. Build an original skeletal, tentacled boss informed by the supplied Amalgalich reference. Five readable base spell patterns: aimed cursed bolts, bone eruptions, a spectral tentacle sweep, a suction ritual and falling embers. Add encounter trigger, arena gate, boss health and victory state. | Each attack has an anticipation cue, committed attack phase, dodge opportunity and recovery. A complete first-phase encounter is playable. |
 | 3 — Enraged transformation (complete) | Half-health mana-gathering cutscene and larger, faster, stronger second phase. Revised first phase: shuffled spells, ballistic jumps, proximity repulse, arena-wide meteors, carved 3D skull and explosive dissolution. Ground warnings removed at the user's request. | Transformation triggers once, resumes combat cleanly and supports Enter to skip. 43 core checks pass; native Windows review completes both phases and ENEMY FELLED. |
-| 4 — Defeat and wizard | Boss defeat sequence for the knight: tentacle impalement, dimensional portal, transport and awakening. Introduce a wizard who grants a better sword and armor. | Boss defeat overrides ordinary flame respawn only in this encounter. Story progress and rewards persist; skipping cannot duplicate rewards or trap control. |
+| 4 — Defeat and wizard (complete) | First boss defeat: tentacle capture, dimensional portal, transport and awakening. Maerun grants and equips a better sword and armor. Victory also offers the new region; a two-way rift supports revisits. | 46 core checks pass. Native Windows review reaches the refuge and obtains gifts. Skip and reload resume safely; rewards apply once; subsequent defeats use flame respawn. |
 | 5 — Lava dungeon | A gothic dungeon beyond the portal with lava hazards, stronger lava undead, better loot and more healing. | Full traversal, combat, checkpoints, rewards and return/load behavior work in the Windows app. |
 
 ## Milestone 1 decisions

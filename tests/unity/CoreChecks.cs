@@ -348,7 +348,7 @@ static class CoreChecks
                 var g=BossFight();BossAt(g,BossSpell.HungerRitual,1.2f);g.Player.x=g.Boss.Body.Center-350;g.Player.invulnerable=0;
                 g.Boss.Update(.02f);Assert(g.Player.knockback>0&&g.State.health==100,"Ritual pull direction or damage incorrect");
                 BossAt(g,BossSpell.HungerRitual,2.3f);g.Player.x=g.Boss.Body.Center+30;g.Player.y=BossEncounter.Floor-g.Player.h;g.Player.invulnerable=0;
-                g.Boss.Update(.10f);Assert(g.State.health==62,"Close ritual burst missing");
+                g.Boss.Update(.10f);Assert(g.State.health==68,"Close ritual burst missing");
             });
             Check("boss damage uses actual sword hit windows and exact one-strike empowerment",()=>{
                 var g=BossFight();g.State.equipped.sword="rusted-sword";g.Player.x=g.Boss.Body.x-45;g.Player.facing=1;
@@ -434,6 +434,29 @@ static class CoreChecks
                 TriggerTransformation(g);g.Boss.Update(4.6f);BossAt(g,BossSpell.CursedBolts,.6f);
                 var after=Array.Find(g.Boss.Hazards,h=>h.alive&&h.kind==HazardKind.Bolt);Assert(after!=null&&after.damage>damage&&g.Boss.Windup<windup,"Enraged attacks not stronger/faster");
             });
+            Check("first boss defeat banishes once and reload resumes safely",()=>{
+                var g=BossFight();g.State.flags.Remove(ExileStory.Exiled);g.Player.invulnerable=0;g.Damage(200);
+                Assert(g.Story.Stage==ExileStage.Banishment&&!g.Dead&&g.State.deaths==1&&g.State.checkpoint==ExileStory.Refuge,"Defeat did not begin exile");
+                float x=g.Player.x;Tick(g,20,new Controls{right=true,attack=true});Assert(g.Player.x==x&&g.Player.action==null,"Banishment accepted input");
+                var json=new JavaScriptSerializer();var loaded=new GameSimulation(world,json.Deserialize<SaveData>(json.Serialize(g.State)));
+                Assert(loaded.Player.x==ExileStory.RefugeX&&loaded.Story.Stage==ExileStage.Awakening,"Reload did not resume at refuge");
+                Tick(g,35,new Controls());g.Update(.02f,new Controls{skip=true});Assert(g.Story.Stage==ExileStage.Awakening&&g.State.health==100,"Skip did not transport");
+                Tick(g,180,new Controls());Assert(!g.Story.Active&&g.Player.grounded,"Awakening did not release control");
+            });
+            Check("wizard equips real upgrades exactly once and return route preserves progress",()=>{
+                var g=Fresh();g.Story.Arrive();Tick(g,180,new Controls());g.Story.MeetWizard();int heals=g.State.heals;
+                Assert(g.State.equipped.sword=="rift-sword"&&g.State.equipped.armor=="cinder-armor"&&heals>=6,"Wizard gifts missing");
+                g.Begin("swing");Assert(CombatSystem.PlayerDamage(g)==62,"Rift blade has no damage upgrade");
+                g.Player.action=null;g.Player.invulnerable=0;g.Combat.Receive("ward-check",20,1);Assert(g.State.health==86,"Armor did not mitigate damage");
+                g.State.heals--;g.Story.MeetWizard();Assert(g.State.heals==heals-1&&g.State.inventory.FindAll(id=>id=="rift-sword").Count==1,"Wizard duplicated rewards");
+                g.Story.Return();Assert(g.Player.Center<BossEncounter.Trigger&&g.State.flags.Contains(ExileStory.Gift),"Return lost progress");
+                g.Interact(Array.Find(g.World.objects,o=>o.id=="threshold-rift"));Tick(g,180,new Controls());Assert(g.Player.x==ExileStory.RefugeX,"Threshold rift did not allow revisiting refuge");g.Story.Return();
+                g.Player.x=BossEncounter.Trigger;Tick(g,1,new Controls());g.Die();Assert(g.Dead&&!g.Story.Active,"Repeat death replayed exile");
+            });
+            Check("victory offers the exile route without requiring a defeat",()=>{
+                var state=new SaveData();state.flags.Add(BossEncounter.VictoryFlag);var g=new GameSimulation(world,state);
+                g.Interact(Array.Find(g.World.objects,o=>o.id=="keeper-rift"));Assert(g.Story.Stage==ExileStage.Awakening&&g.State.deaths==0&&g.State.checkpoint==ExileStory.Refuge,"Victory route missing");
+            });
             Console.WriteLine(passed+" C# core checks passed. Unity rendering and Web builds require the Editor.");return 0;
         }
         catch(Exception e){Console.Error.WriteLine(e);return 1;}
@@ -449,7 +472,7 @@ static class CoreChecks
     }
     static GameSimulation BossFight()
     {
-        var g=Fresh();g.Combat.Enemies.Clear();g.State.flags.Add(BossEncounter.RoadFlag);g.RefreshSolids();
+        var g=Fresh();g.Combat.Enemies.Clear();g.State.flags.Add(BossEncounter.RoadFlag);g.State.flags.Add(ExileStory.Exiled);g.RefreshSolids();
         g.Player.x=BossEncounter.Trigger;g.Player.y=BossEncounter.Floor-g.Player.h;g.Player.invulnerable=1000;g.Boss.Reseed(17);Tick(g,1,new Controls());return g;
     }
     static void BossAt(GameSimulation g,BossSpell spell,float clock)
