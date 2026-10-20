@@ -1,5 +1,7 @@
 # Milestone 2 — The Ossuary Gatekeeper
 
+Historical milestone 2 record. The current fight has two phases, randomized attacks and revised artwork/effects; see [milestone 3](GATEKEEPER-ENRAGED.md). That revision supersedes the rotation, warning markers and first-pass appearance described here.
+
 The first boss is playable in the Unity Windows app. This milestone implements a complete first-phase encounter. Half-health transformation, portal defeat sequence, wizard rewards and lava dungeon remain milestones 3–5.
 
 ## Entering the fight
