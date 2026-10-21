@@ -1,5 +1,13 @@
 # Beyond the veil — milestones 4 and 5
 
+## Connected campaign approach
+
+The graveyard and boss arena form one continuous world. From the Last Vigil, walk east through the great hall: the old end gate now opens automatically as the knight approaches, revealing a traversal arch and the threshold flame. No practice selection, teleport, new character or additional interaction is required. Crossing the inner arch starts combat and locks the arena. The opened road persists in existing saves; resting at the threshold provides a safe retry checkpoint. Optional no-save shortcuts are grouped under **Practice encounters**, separate from **Continue your pilgrimage**.
+
+The 51st core check walks this connection from the Last Vigil with ordinary movement input, rests at the threshold, enters combat, and verifies player identity, equipment, resources and the saved open gate. The existing full spawn-to-boss traversal also passes.
+
+The rebuilt Windows app also completed a no-save native approach review from the Last Vigil using movement and interaction inputs: `CAMPAIGN_CONNECTION_REVIEW_COMPLETE success=True checkpoint=keeper-flame`. This review uses damage immunity while walking past live enemies. The final run logged no runtime exceptions; screenshot capture failed in the hidden window, so this run establishes traversal and checkpoint behavior rather than a new visual comparison.
+
 ## Difficulty revision
 
 The Gatekeeper now has 2,400 health (down from 2,800), approximately 15% lower base damage, and a 25% enraged damage multiplier instead of 35%. Spell recovery is longer. Close-range repulse requires three seconds nearby in phase one or 2.2 seconds in phase two. Random spell decks, jumping, giant meteors, perfect dodges and the absence of ground warning markers remain.
@@ -29,7 +37,7 @@ Beyond the wizard's ward, the new region extends over 6,000 world units. Five sl
 - Ringing the far bell completes the cloister and grants 40 Will and two draughts once. It opens the nearby return rift to Maerun. Exploration, opened loot, equipped upgrades, completion and flame checkpoints persist across saves.
 - **Explore the Furnace · practice, no save** starts at the refuge with the wizard's upgrades and six draughts. Leaving practice restores the campaign snapshot.
 
-Core validation: **50 checks pass**, including the full refuge-to-bell route and optional altar with no lava damage, burn recovery and fatal respawn, stronger enemy attacks without modifying shared move data, every new loot type, exact empowerment damage, one-time completion, save reload and the return route.
+Core validation: **51 checks pass**, including the full refuge-to-bell route and optional altar with no lava damage, burn recovery and fatal respawn, stronger enemy attacks without modifying shared move data, every new loot type, exact empowerment damage, one-time completion, save reload and the return route.
 
 Unity 6000.3.26f1 built the final Windows app successfully. Native reviews completed all 16 traversal waypoints, defeated an ember undead, collected the upper relic, rested at the flames, rang the bell and returned to Maerun. Reviews passed at 1366×768 and, after the final camera adjustment, 900×700. The final narrow-window capture shows the molten river below readable landing edges; the bell capture shows the unlocked return rift and unobstructed HUD. No runtime exceptions were logged.
 

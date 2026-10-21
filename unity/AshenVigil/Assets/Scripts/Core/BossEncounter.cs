@@ -61,6 +61,15 @@ namespace AshenVigil.Core
         }
         void ClearHazards(){foreach(var h in Hazards)h.alive=false;}
         public void Abort(){Active=Casting=Transforming=Jumping=false;ClearHazards();game.RefreshSolids();}
+        public void OpenApproach()
+        {
+            if(game.State.flags.Contains(RoadFlag))return;
+            var p=game.Player;
+            // The campaign road continues through the old endpoint without a menu or teleport.
+            if(p.Center<17360||p.Center>=Left||Math.Abs(p.Feet-Floor)>150)return;
+            game.State.flags.Add(RoadFlag);game.RefreshSolids();
+            game.Emit("message","The gates yield. Rest at the flame, then cross the inner arch.");game.Emit("save");
+        }
         public void Reseed(int seed){random=new Random(seed);bagIndex=5;lastSpell=-1;}
         public void SkipTransformation(){if(Transforming&&TransformTime>=.5f)FinishTransformation();}
         void FinishTransformation()
@@ -243,10 +252,11 @@ namespace AshenVigil.Core
             var objects=new List<WorldObject>();
             foreach(var o in source.objects)
             {
-                if(o.id=="vigil-inscription"||o.id=="hall-entrance-note")objects.Add(new WorldObject{id=o.id,type=o.type,x=o.x,y=o.y,title=o.title,text="The seal yields to a living hand. Rest at the flame beyond it, then cross the inner arch. The Gatekeeper's spells follow a rhythm: read the omen, evade the strike, punish the silence."});
+                if(o.id=="vigil-inscription"||o.id=="hall-entrance-note")objects.Add(new WorldObject{id=o.id,type=o.type,x=o.x,y=o.y,title=o.title,text="Follow the hall east. The gates yield as you approach. Rest at the flame beyond them, then cross the inner arch to face the Gatekeeper. This road continues beyond his vigil."});
                 else objects.Add(o);
             }
             objects.Add(new WorldObject{id="keeper-flame",type="flame",x=17810,y=1460,name="The Sealed Threshold",terrainId="keeper-floor"});
+            objects.Add(new WorldObject{id="keeper-road-arch",type="arch",x=17600,y=1460,w=280,h=780});
             objects.Add(new WorldObject{id="keeper-arch",type="arch",x=17980,y=1460,w=220,h=620});
             objects.Add(new WorldObject{id="keeper-hall",type="hall",x=19050,y=1460,w=2500});
             objects.Add(new WorldObject{id="keeper-far-door",type="arch",x=20150,y=1460,w=260,h=700});

@@ -301,6 +301,19 @@ static class CoreChecks
                 Assert(g.Boss.Active&&g.Solids.Exists(s=>s.id=="keeper-arena-lock"),"Arena lock missing");
                 Tick(g,90,new Controls{left=true,sprint=true});Assert(g.Player.x>=BossEncounter.Left+40,"Knight escaped through arena lock");
             });
+            Check("campaign road walks into boss room without interaction or a new player",()=>{
+                var g=new GameSimulation(world,new SaveData{checkpoint="vigil-flame",heals=4,will=65});g.Combat.Enemies.Clear();
+                g.State.inventory.Add("pilgrim-sword");g.State.equipped.sword="pilgrim-sword";var player=g.Player;
+                for(int i=0;i<1500&&g.Player.Center<17800;i++)g.Update(1f/60,new Controls{right=true,sprint=true});
+                Assert(g.Player.Center>=17800&&g.State.flags.Contains(BossEncounter.RoadFlag)&&!g.Boss.Active,"Campaign door blocked the approach or started combat before arch");
+                Assert(object.ReferenceEquals(player,g.Player)&&g.State.will==65&&g.State.heals==4&&g.State.equipped.sword=="pilgrim-sword","Crossing replaced campaign character or resources");
+                Tick(g,20,new Controls());g.Interact(Array.Find(g.World.objects,o=>o.id=="keeper-flame"));Tick(g,160,new Controls());
+                Assert(g.State.checkpoint=="keeper-flame","Threshold rest was inaccessible");
+                for(int i=0;i<120&&!g.Boss.Active;i++)g.Update(1f/60,new Controls{right=true,sprint=true});
+                Assert(g.Boss.Active&&g.Solids.Exists(s=>s.id=="keeper-arena-lock")&&g.State.deaths==0,"Continuous campaign route did not start encounter");
+                var json=new JavaScriptSerializer();var loaded=new GameSimulation(world,json.Deserialize<SaveData>(json.Serialize(g.State)));
+                Assert(loaded.State.flags.Contains(BossEncounter.RoadFlag)&&!loaded.Solids.Exists(s=>s.id=="sealed-road-wall")&&!loaded.Boss.Active,"Reload reclosed campaign passage");
+            });
             Check("all five randomized boss spells commit targets and retain recovery windows",()=>{
                 var g=BossFight();var seen=new System.Collections.Generic.HashSet<BossSpell>();
                 for(int frame=0;frame<4000;frame++)

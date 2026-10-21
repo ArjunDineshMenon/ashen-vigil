@@ -154,6 +154,7 @@ namespace AshenVigil.Core
                 Player.buffer=Player.dash=0;Cape.Update(dt,Time,Player,BodyPose.Traveler(Player,Time).CapeAnchor(Player),Solids);return;
             }
             var p=Player;float oldX=p.x,oldY=p.y,oldVX=p.vx;bool was=p.grounded;
+            Boss.OpenApproach();
             p.stagger=Math.Max(0,p.stagger-dt);
             // Dodge gets priority over attacks, recovery, resting and hit stagger.
             bool dodgeStarted=false;
@@ -229,6 +230,7 @@ namespace AshenVigil.Core
             {
                 if(o.type!="flame"&&o.type!="chest"&&o.type!="key"&&o.type!="inscription"&&o.type!="door"&&o.type!="lever"&&o.type!="bell"&&o.type!="seal"&&o.type!="wizard"&&o.type!="return-rift"&&o.type!="exile-rift"&&o.type!="furnace-bell"&&o.type!="furnace-return")continue;
                 if(o.type=="furnace-return"&&!State.flags.Contains(FurnaceWorld.Complete))continue;
+                if(o.type=="seal"&&State.flags.Contains(BossEncounter.RoadFlag))continue;
                 if(o.type=="exile-rift"&&!Boss.Defeated&&!State.flags.Contains(ExileStory.Exiled))continue;
                 if(o.type=="chest"&&State.opened.Contains(o.id)||o.type=="key"&&State.inventory.Contains("dungeon-key"))continue;
                 float d=Math.Abs(o.x-p.Center);if(d<closest&&Math.Abs(o.y-p.Feet)<75){closest=d;Near=o;}

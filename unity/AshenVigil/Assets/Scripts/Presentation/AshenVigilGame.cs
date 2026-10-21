@@ -287,10 +287,16 @@ namespace AshenVigil.Unity
             if(cover)
             {
                 GUI.Label(new Rect(410,170,550,50),"THE FORSAKEN GRAVEYARD",hudStyle);
-                add(practice?"Return to your pilgrimage":"Enter the graveyard",()=>{if(practice)EndPractice();else SetMenu("");});
+                add(practice?"Return to your pilgrimage":"Continue your pilgrimage",()=>{if(practice)EndPractice();else SetMenu("");});
+                add("Practice encounters",()=>SetMenu("practice"));
+                add("Through the mist · graphics",()=>SetMenu("graphics"));
+            }
+            else if(menu=="practice")
+            {
+                GUI.Label(new Rect(290,175,700,65),"The Gatekeeper awaits at the end of the graveyard road in your pilgrimage. These shortcuts are optional and do not save progress.",bodyStyle);top=270;
                 add("Challenge the Gatekeeper · practice, no save",()=>StartPractice());
                 add("Explore the Furnace · practice, no save",()=>StartPractice(true));
-                add("Through the mist · graphics",()=>SetMenu("graphics"));
+                add("Return to the cover",()=>SetMenu("title"));
             }
             else if(menu=="pause")
             {
@@ -342,7 +348,7 @@ namespace AshenVigil.Unity
             {actions[selection]();Event.current.Use();}
             GUI.Label(new Rect(300,605,700,32),"↑ / ↓ choose   Enter confirm   Esc return   O sound "+(sound?"on":"off"),cover?hudStyle:bodyStyle);
         }
-        string MenuTitle(){return menu=="read"?readTitle:menu=="inventory"?"Relics of the forgotten":menu=="map"?"The old road":menu=="graphics"?"Through the mist":menu=="reset"?"A new pilgrimage":"The traveler’s journal";}
+        string MenuTitle(){return menu=="practice"?"Practice encounters":menu=="read"?readTitle:menu=="inventory"?"Relics of the forgotten":menu=="map"?"The old road":menu=="graphics"?"Through the mist":menu=="reset"?"A new pilgrimage":"The traveler’s journal";}
         void StartPractice(bool furnacePractice=false)
         {
             if(!practice){Save();pilgrimageSnapshot=JsonUtility.ToJson(game.State);}
