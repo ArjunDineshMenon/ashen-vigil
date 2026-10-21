@@ -14,6 +14,7 @@ namespace AshenVigil.Unity
         KnightView traveler;
         GatekeeperView keeper;
         ExileView exile;
+        FurnaceView furnace;
         CharacterGeometry characters;
         readonly List<ActorView> enemies=new List<ActorView>();
         readonly List<SpriteRenderer> arrows=new List<SpriteRenderer>();
@@ -35,7 +36,8 @@ namespace AshenVigil.Unity
         PlayerReview review;
         BossPlayerReview bossReview;
         StoryPlayerReview storyReview;
-        bool practice;
+        FurnacePlayerReview furnaceReview;
+        bool practice,practiceFurnace;
         string pilgrimageSnapshot;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -50,7 +52,8 @@ namespace AshenVigil.Unity
                 Application.targetFrameRate=60;QualitySettings.vSyncCount=1;
                 bool reviewBoss=Array.IndexOf(Environment.GetCommandLineArgs(),"-vigil-boss-review")>=0;
                 bool reviewStory=Array.IndexOf(Environment.GetCommandLineArgs(),"-vigil-story-review")>=0;
-                reviewing=reviewStory||reviewBoss||Array.IndexOf(Environment.GetCommandLineArgs(),"-vigil-review")>=0;
+                bool reviewFurnace=Array.IndexOf(Environment.GetCommandLineArgs(),"-vigil-furnace-review")>=0;
+                reviewing=reviewFurnace||reviewStory||reviewBoss||Array.IndexOf(Environment.GetCommandLineArgs(),"-vigil-review")>=0;
                 low=PlayerPrefs.GetInt("ashen-vigil-unity-low",0)==1;
                 sound=PlayerPrefs.GetInt("ashen-vigil-unity-sound",1)==1;
                 art=new ArtLibrary();characters=new CharacterGeometry();parchment=Resources.Load<Texture2D>("Art/parchment");leather=Resources.Load<Texture2D>("Art/leather");
@@ -65,7 +68,7 @@ namespace AshenVigil.Unity
                 SaveData save=null;
                 try{if(!reviewing&&PlayerPrefs.HasKey(SaveKey))save=JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(SaveKey));}catch(Exception e){Debug.LogWarning("Save could not be read: "+e.Message);}
                 StartWorld(save);
-                if(reviewing){if(reviewStory)storyReview=new StoryPlayerReview(game);else if(reviewBoss)bossReview=new BossPlayerReview(game);else review=new PlayerReview(game);menu="";}
+                if(reviewing){if(reviewFurnace)furnaceReview=new FurnacePlayerReview(game);else if(reviewStory)storyReview=new StoryPlayerReview(game);else if(reviewBoss)bossReview=new BossPlayerReview(game);else review=new PlayerReview(game);menu="";}
             }
             catch(Exception e){failure="The graveyard could not be opened.\n"+e.Message;Debug.LogException(e);}
         }
@@ -73,6 +76,7 @@ namespace AshenVigil.Unity
         {
             if(world!=null)world.Dispose();if(traveler!=null)traveler.Dispose();if(keeper!=null)keeper.Dispose();
             if(exile!=null)exile.Dispose();
+            if(furnace!=null)furnace.Dispose();
             foreach(var e in enemies)e.Dispose();enemies.Clear();
             foreach(var a in arrows)Destroy(a.gameObject);arrows.Clear();
             var data=Resources.Load<TextAsset>("World/graveyard");if(data==null)throw new InvalidOperationException("World/graveyard.json is missing.");
@@ -80,6 +84,7 @@ namespace AshenVigil.Unity
             world=new WorldView(transform,art,game);traveler=new KnightView(transform,characters,art,"Knight");
             keeper=new GatekeeperView(transform,characters,art);
             exile=new ExileView(transform,characters,art);
+            furnace=new FurnaceView(transform,art);
             foreach(var z in game.Combat.Enemies)enemies.Add(new ActorView(transform,art,z.id,160));
             for(int i=0;i<24;i++)arrows.Add(art.Create(transform,"Arrow "+i,"arrow",190));
             cameraX=game.Player.Center+110;cameraY=game.Player.y-80;
@@ -107,11 +112,12 @@ namespace AshenVigil.Unity
                 if(review!=null)input=review.Next();
                 if(bossReview!=null)input=bossReview.Next();
                 if(storyReview!=null)input=storyReview.Next();
+                if(furnaceReview!=null)input=furnaceReview.Next();
                 game.Update(Time.unscaledDeltaTime,input);
                 foreach(var e in game.Events)
                 {
                     if(e.type=="save")Save();
-                    if(e.type=="read"){readTitle=e.title;readText=e.text;if(storyReview==null)SetMenu("read");}
+                    if(e.type=="read"){readTitle=e.title;readText=e.text;if(storyReview==null&&furnaceReview==null)SetMenu("read");}
                     if(e.type=="inscription"){inscriptionTitle=e.title;inscriptionText=e.text;inscriptionUntil=Time.unscaledTime+16;}
                     if(e.type=="message"||e.type=="region"){message=e.text;messageUntil=Time.unscaledTime+3.5f;}
                     if(e.type=="respawn"){cameraX=game.Player.Center+110;cameraY=game.Player.y-80;}
@@ -140,10 +146,12 @@ namespace AshenVigil.Unity
             float zoom=game.Player.grounded&&Math.Abs(game.Player.vx)<230?2.8f:3.25f;
             if(game.Boss.Active)zoom=game.Boss.Transforming?3.6f:game.Boss.Enraged?4.6f:4.3f;
             if(game.Story.Stage==ExileStage.Banishment)zoom=3.6f;
+            if(game.Player.x>=22400)zoom=3.15f;
             view.orthographicSize=Mathf.Lerp(view.orthographicSize,zoom,1-Mathf.Exp(-Time.unscaledDeltaTime*3));
             float width=view.orthographicSize*200*view.aspect;
             float targetX=Mathf.Clamp(game.Player.Center+110+game.Player.vx*.25f,width/2,game.World.width-width/2);
             float targetY=Mathf.Clamp(game.Player.y-80,260,game.World.height-360);
+            if(game.Player.x>=22400)targetY=Mathf.Min(1380,game.Player.y+250);
             if(game.Boss.Active)
             {
                 targetX=Mathf.Clamp(game.Player.Center+Mathf.Clamp((game.Boss.Body.Center-game.Player.Center)*.5f,-220,220),BossEncounter.Left+width*.5f,BossEncounter.Right-width*.5f);
@@ -154,7 +162,7 @@ namespace AshenVigil.Unity
             cameraX=Mathf.Lerp(cameraX,targetX,1-Mathf.Exp(-Time.deltaTime*5));cameraY=Mathf.Lerp(cameraY,targetY,1-Mathf.Exp(-Time.deltaTime*4));
             float impact=game.Boss.Impact*.065f;
             view.transform.position=new Vector3(cameraX*.01f+Mathf.Sin(game.Time*67)*impact,-cameraY*.01f+Mathf.Cos(game.Time*79)*impact,-10);
-            world.Update(cameraX,cameraY,width,game.Time,low);traveler.Traveler(game);keeper.Update(game);exile.Update(game);
+            world.Update(cameraX,cameraY,width,game.Time,low);traveler.Traveler(game);keeper.Update(game);exile.Update(game);furnace.Update(game,low);
             for(int i=0;i<enemies.Count;i++)enemies[i].Zombie(game.Combat.Enemies[i],game);
             for(int i=0;i<arrows.Count;i++)
             {
@@ -175,6 +183,7 @@ namespace AshenVigil.Unity
         {
             if(world!=null)world.Dispose();if(traveler!=null)traveler.Dispose();if(keeper!=null)keeper.Dispose();foreach(var e in enemies)e.Dispose();
             if(exile!=null)exile.Dispose();
+            if(furnace!=null)furnace.Dispose();
             if(characters!=null)characters.Dispose();if(art!=null)art.Dispose();if(rustle!=null)Destroy(rustle);
             if(bossImpact!=null)Destroy(bossImpact);if(bossRoar!=null)Destroy(bossRoar);
             if(deathFont!=null)Destroy(deathFont);
@@ -280,13 +289,14 @@ namespace AshenVigil.Unity
                 GUI.Label(new Rect(410,170,550,50),"THE FORSAKEN GRAVEYARD",hudStyle);
                 add(practice?"Return to your pilgrimage":"Enter the graveyard",()=>{if(practice)EndPractice();else SetMenu("");});
                 add("Challenge the Gatekeeper · practice, no save",()=>StartPractice());
+                add("Explore the Furnace · practice, no save",()=>StartPractice(true));
                 add("Through the mist · graphics",()=>SetMenu("graphics"));
             }
             else if(menu=="pause")
             {
                 add("Continue your vigil",()=>SetMenu(""));add("Relics · inventory",()=>SetMenu("inventory"));
                 add("The old road · map",()=>SetMenu("map"));add("Through the mist · graphics",()=>SetMenu("graphics"));
-                if(practice){add("Restart practice",()=>StartPractice());add("Return to your pilgrimage",()=>EndPractice());}
+                if(practice){add("Restart practice",()=>StartPractice(practiceFurnace));add("Return to your pilgrimage",()=>EndPractice());}
                 else{add("Begin a new pilgrimage",()=>SetMenu("reset"));add("Return to the cover",()=>SetMenu("title"));}
             }
             else if(menu=="read")
@@ -321,10 +331,11 @@ namespace AshenVigil.Unity
                 add("Keep this vigil",()=>SetMenu("pause"));add("Begin anew",()=>{StartWorld(null);Save();SetMenu("");});
             }
             selection=labels.Count==0?0:(selection%labels.Count+labels.Count)%labels.Count;
+            float row=menu=="inventory"&&labels.Count>7?44:52;
             for(int i=0;i<labels.Count;i++)
             {
                 GUI.backgroundColor=selection==i?new Color(.7f,.56f,.34f):new Color(.34f,.29f,.21f);
-                if(GUI.Button(new Rect(300,top+i*52,680,44),(selection==i?"›  ":"   ")+labels[i],buttonStyle))actions[i]();
+                if(GUI.Button(new Rect(300,top+i*row,680,row-8),(selection==i?"›  ":"   ")+labels[i],buttonStyle))actions[i]();
             }
             GUI.backgroundColor=Color.white;
             if(Event.current.type==EventType.KeyDown&&(Event.current.keyCode==KeyCode.Return||Event.current.keyCode==KeyCode.KeypadEnter)&&actions.Count>0)
@@ -332,16 +343,17 @@ namespace AshenVigil.Unity
             GUI.Label(new Rect(300,605,700,32),"↑ / ↓ choose   Enter confirm   Esc return   O sound "+(sound?"on":"off"),cover?hudStyle:bodyStyle);
         }
         string MenuTitle(){return menu=="read"?readTitle:menu=="inventory"?"Relics of the forgotten":menu=="map"?"The old road":menu=="graphics"?"Through the mist":menu=="reset"?"A new pilgrimage":"The traveler’s journal";}
-        void StartPractice()
+        void StartPractice(bool furnacePractice=false)
         {
             if(!practice){Save();pilgrimageSnapshot=JsonUtility.ToJson(game.State);}
-            practice=true;var state=new SaveData{checkpoint="keeper-flame",heals=5,will=100};
+            practice= true;practiceFurnace=furnacePractice;var state=new SaveData{checkpoint=furnacePractice?ExileStory.Refuge:"keeper-flame",heals=6,will=100};
             state.flags.Add(BossEncounter.RoadFlag);state.inventory.Add("rusted-sword");state.equipped.sword="rusted-sword";
+            if(furnacePractice){state.flags.Add(ExileStory.Exiled);state.flags.Add(ExileStory.Gift);state.inventory.Add("rift-sword");state.inventory.Add("cinder-armor");state.equipped.sword="rift-sword";state.equipped.armor="cinder-armor";}
             StartWorld(state);SetMenu("");message="Practice encounter · your pilgrimage save is untouched";messageUntil=Time.unscaledTime+4;
         }
         void EndPractice()
         {var state=JsonUtility.FromJson<SaveData>(pilgrimageSnapshot);practice=false;StartWorld(state);SetMenu("");}
-        static string Prompt(WorldObject o){return o.type=="wizard"?"Speak to Maerun":o.type=="return-rift"?"Return to the graveyard":o.type=="exile-rift"?"Enter the rift":o.type=="flame"?"Rest at the flame":o.type=="chest"?"Open chest":o.type=="key"?"Take the dungeon key":o.type=="inscription"?"Read inscription":o.type=="lever"?"Pull the lever":o.type=="bell"?"Ring the bell":o.type=="door"?"Open the ossuary":"Touch the seal";}
+        static string Prompt(WorldObject o){return o.type=="furnace-bell"?"Ring the furnace bell":o.type=="furnace-return"?"Return to Maerun":o.type=="wizard"?"Speak to Maerun":o.type=="return-rift"?"Return to the graveyard":o.type=="exile-rift"?"Enter the rift":o.type=="flame"?"Rest at the flame":o.type=="chest"?"Open chest":o.type=="key"?"Take the dungeon key":o.type=="inscription"?"Read inscription":o.type=="lever"?"Pull the lever":o.type=="bell"?"Ring the bell":o.type=="door"?"Open the ossuary":"Touch the seal";}
         void SetQuality(bool value){low=value;PlayerPrefs.SetInt("ashen-vigil-unity-low",low?1:0);QualitySettings.antiAliasing=low?0:2;}
     }
 }

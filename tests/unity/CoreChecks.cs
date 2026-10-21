@@ -16,13 +16,13 @@ static class CoreChecks
     static void Interact(GameSimulation g,string id){g.Interact(Array.Find(world.objects,o=>o.id==id));}
     static void Go(GameSimulation g,float x,float floor)
     {
-        var support=Array.Find(world.platforms,s=>s.y==floor&&x>=s.x&&x<=s.x+s.w);
+        var support=Array.Find(g.World.platforms,s=>s.y==floor&&x>=s.x&&x<=s.x+s.w);
         float target=support==null?floor:support.Height(x);
         for(int frame=0;frame<1800;frame++)
         {
             var p=g.Player;float dx=x-p.Center;
             if(Math.Abs(dx)<24&&Math.Abs(p.Feet-(support==null?floor:support.Height(p.Center)))<3&&p.grounded)return;
-            bool thin=Array.Exists(world.platforms,s=>s.oneWay&&p.Center>=s.x&&p.Center<=s.x+s.w&&Math.Abs(p.Feet-s.Height(p.Center))<3);
+            bool thin=Array.Exists(g.World.platforms,s=>s.oneWay&&p.Center>=s.x&&p.Center<=s.x+s.w&&Math.Abs(p.Feet-s.Height(p.Center))<3);
             bool drop=p.grounded&&target>p.Feet+3&&Math.Abs(dx)<90&&thin;
             bool jump=drop||(p.grounded&&(Math.Abs(dx)>65||target<p.Feet-3))||(!p.grounded&&p.jumps==1&&p.vy>-35);
             float brake=p.vx*Math.Abs(p.vx)/(2*(p.grounded?2100:1350));
@@ -457,6 +457,37 @@ static class CoreChecks
                 var state=new SaveData();state.flags.Add(BossEncounter.VictoryFlag);var g=new GameSimulation(world,state);
                 g.Interact(Array.Find(g.World.objects,o=>o.id=="keeper-rift"));Assert(g.Story.Stage==ExileStage.Awakening&&g.State.deaths==0&&g.State.checkpoint==ExileStory.Refuge,"Victory route missing");
             });
+            Check("furnace full route, optional altar and all three flames are reachable",()=>{
+                var g=FurnaceGame();g.Combat.Enemies.Clear();
+                Route(g,new float[,]{{22950,1460},{23050,1460},{23370,1460},{23850,1460},{24150,1340},{24480,1215}});
+                g.Interact(Array.Find(g.World.objects,o=>o.id=="furnace-relic"));Assert(g.State.inventory.Contains("obsidian-sword"),"Upper relic missing");
+                Route(g,new float[,]{{24590,1460},{25000,1440},{25430,1440},{25990,1440},{26400,1460},{27150,1460},{27400,1460},{27750,1460},{27950,1460},{28300,1460}});
+                Assert(g.State.health==100&&g.State.deaths==0,"Traversal required lava damage or death");
+                g.Interact(Array.Find(g.World.objects,o=>o.id=="furnace-bell"));Assert(g.State.flags.Contains(FurnaceWorld.Complete),"Bell did not complete region");
+            });
+            Check("lava returns to safe ground, ignores dodge immunity and kills normally",()=>{
+                var g=FurnaceGame();g.Combat.Enemies.Clear();g.Player.x=23300;g.Player.y=Array.Find(g.World.platforms,s=>s.id=="furnace-walk-0").Height(g.Player.Center)-g.Player.h;Tick(g,1,new Controls());
+                float safe=g.Player.x;g.Player.x=23560;g.Player.y=1560-g.Player.h;g.Player.grounded=false;g.Begin("dodge");g.Player.invulnerable=1;
+                g.Furnace.Update(.02f);Assert(g.State.health==70&&g.Player.x==safe&&g.Player.grounded,"Lava did not burn/recover");
+                g.State.checkpoint="furnace-flame-b";g.State.health=20;g.Player.x=24800;g.Player.y=1560-g.Player.h;g.Player.grounded=false;g.Furnace.Update(2);
+                Assert(g.Dead&&!g.Story.Active,"Lava death triggered exile");Tick(g,180,new Controls());Assert(g.Player.x==25430&&g.State.health==100,"Lava death respawn wrong");
+            });
+            Check("furnace undead are stronger without mutating graveyard moves",()=>{
+                var g=FurnaceGame();var z=g.Combat.Enemies.Find(e=>e.id=="furnace-undead-4");g.Combat.Enemies.Clear();g.Combat.Enemies.Add(z);
+                Assert(z.burning&&z.maxHealth>160&&z.h>94,"Lava undead not stronger/taller");
+                g.Player.x=z.x+70;g.Player.y=z.Feet-g.Player.h;g.Player.invulnerable=1000;z.cooldown=0;g.Combat.Update(.02f);
+                Assert(z.attack!=null&&z.attack.move.damage==31.25f,"Lava cleaver damage not increased");
+                Assert(Array.Find(g.World.moves,m=>m.id=="cleave").damage==25,"Shared moves were mutated");
+            });
+            Check("furnace loot, completion and upgraded saves persist exactly once",()=>{
+                var g=FurnaceGame();int heals=g.State.heals;var cache=Array.Find(g.World.objects,o=>o.id=="furnace-cache-a");g.Interact(cache);g.Interact(cache);Assert(g.State.heals==heals+3,"Healing duplicated");
+                g.State.will=0;var ember=Array.Find(g.World.objects,o=>o.id=="furnace-will");g.Interact(ember);g.Interact(ember);Assert(g.State.will==35,"Will duplicated");
+                g.Interact(Array.Find(g.World.objects,o=>o.id=="furnace-relic"));g.Equip("obsidian-sword");g.Begin("swing");Assert(CombatSystem.PlayerDamage(g)==78,"Oathblade damage wrong");g.Player.action.empowered=true;Assert(CombatSystem.PlayerDamage(g)==312,"Oathblade empowerment wrong");g.Player.action=null;
+                var bell=Array.Find(g.World.objects,o=>o.id=="furnace-bell");g.Interact(bell);int after=g.State.heals;g.Interact(bell);Assert(g.State.heals==after,"Bell duplicated reward");
+                g.State.checkpoint="furnace-flame-c";var json=new JavaScriptSerializer();var loaded=new GameSimulation(world,json.Deserialize<SaveData>(json.Serialize(g.State)));
+                Assert(loaded.Player.x==27950&&loaded.State.equipped.sword=="obsidian-sword"&&loaded.State.flags.Contains(FurnaceWorld.Complete),"Dungeon save lost progress");
+                loaded.Interact(Array.Find(loaded.World.objects,o=>o.id=="furnace-return"));Tick(loaded,180,new Controls());Assert(loaded.Player.x==ExileStory.RefugeX&&!loaded.Story.Active,"Dungeon return trapped control");
+            });
             Console.WriteLine(passed+" C# core checks passed. Unity rendering and Web builds require the Editor.");return 0;
         }
         catch(Exception e){Console.Error.WriteLine(e);return 1;}
@@ -470,6 +501,8 @@ static class CoreChecks
         g.Combat.Update(1f/120);int damage=10000-(int)z.health;
         g.Combat.Update(1f/120);Assert(10000-(int)z.health==damage,"Same strike damaged a target twice");return damage;
     }
+    static GameSimulation FurnaceGame()
+    {var g=Fresh();g.Story.Arrive();Tick(g,180,new Controls());g.Story.MeetWizard();g.Events.Clear();return g;}
     static GameSimulation BossFight()
     {
         var g=Fresh();g.Combat.Enemies.Clear();g.State.flags.Add(BossEncounter.RoadFlag);g.State.flags.Add(ExileStory.Exiled);g.RefreshSolids();

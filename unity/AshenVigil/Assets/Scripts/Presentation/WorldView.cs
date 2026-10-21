@@ -31,7 +31,7 @@ namespace AshenVigil.Unity
                 r.color=new Color(.22f,.3f,.35f,.7f);
                 forest.Add(new Parallax{sprite=r,x=x,y=650,w=height*.8f,h=height,depth=.45f});
             }
-            for(int x=8400;x<game.World.width+600;x+=1150)Prop("vaults",x,1480,1300,940,-65,new Color(.48f,.55f,.6f,1));
+            for(int x=8400;x<game.World.width+600;x+=1150)Prop("vaults",x,1480,1300,940,-65,x>22400?new Color(.48f,.29f,.24f,1):new Color(.48f,.55f,.6f,1));
             foreach(var o in game.World.objects)Object(o);
             foreach(var l in game.World.ladders)
             {
@@ -58,6 +58,7 @@ namespace AshenVigil.Unity
                 v[i*2]=ArtLibrary.Position(x,y);v[i*2+1]=ArtLibrary.Position(x,s.y+s.h);
                 uv[i*2]=new Vector2(x/235,-y/235);uv[i*2+1]=new Vector2(x/235,-(s.y+s.h)/235);
                 colors[i*2]=new Color(.72f,.76f,.72f,1);colors[i*2+1]=new Color(.28f,.34f,.36f,1);
+                if(s.kind=="basalt"){colors[i*2]=new Color(.48f,.38f,.32f);colors[i*2+1]=new Color(.12f,.08f,.075f);}
                 if(i==samples.Count-1)continue;int t=i*6,a=i*2;
                 triangles[t]=a;triangles[t+1]=a+1;triangles[t+2]=a+2;triangles[t+3]=a+1;triangles[t+4]=a+3;triangles[t+5]=a+2;
             }
@@ -77,6 +78,7 @@ namespace AshenVigil.Unity
             if(!string.IsNullOrEmpty(s.flag))conditions.Add(new Conditional{go=go,flag=s.flag});
             for(float x=s.x+45;x<s.x+s.w-20;x+=135)
             {
+                if(s.x>=22400)continue;
                 float top=s.Height(x),h=32+Noise(x)*24;var grass=Prop("grass",x,top+4,85,h,25,new Color(.7f,.76f,.7f,.75f));grass.transform.SetParent(go.transform);
                 if(s.kind=="earth"&&x<8400&&s.y<700&&Noise(x+8)>.4f)
                 {var grave=Prop(Noise(x+1)>.5f?"grave":"cross",x+24,s.Height(x+24),45+Noise(x+3)*20,75+Noise(x+4)*45,-5);grave.transform.SetParent(go.transform);}
@@ -101,7 +103,7 @@ namespace AshenVigil.Unity
                 case "door":r=Prop("iron-gate",o.x,o.y,160,260,35);conditions.Add(new Conditional{go=r.gameObject,flag="dungeon-open",inverse=true});break;
                 case "seal":r=Prop("sealed-door",o.x,o.y,620,780,-10);conditions.Add(new Conditional{go=r.gameObject,flag=BossEncounter.RoadFlag,inverse=true});break;
                 case "sanctuary":r=Prop("burial-bay",o.x,o.y,430,430,-20);break;
-                case "bell":r=Prop("bell",o.x,o.y-65,78,96,20);break;
+                case "bell":case "furnace-bell":r=Prop("bell",o.x,o.y-65,78,96,20);break;
                 case "lever":r=Prop("solid",o.x,o.y-8,9,40,40,new Color(.6f,.46f,.25f));r.transform.rotation=Quaternion.Euler(0,0,-30);break;
                 case "key":
                     Prop("pedestal",o.x,o.y,60,56);r=Prop("solid",o.x,o.y-62,6,24,40,new Color(.9f,.7f,.3f));
@@ -141,6 +143,7 @@ namespace AshenVigil.Unity
                 var r=fog[i];r.enabled=!low||i<5;if(!r.enabled)continue;
                 float x=cx+Mathf.Repeat(i*211+time*(i%2==0?8:-5)-cx*.16f,viewWidth+700)-(viewWidth+700)/2;
                 ArtLibrary.Place(r,x,cy+90+(i%3)*100,640,120+i%3*25);r.color=new Color(.7f,.8f,.87f,i<7?.17f:.075f);
+                if(cx>22400)r.color=new Color(.65f,.27f,.13f,i<7?.13f:.055f);
             }
             foreach(var f in fires)
             {

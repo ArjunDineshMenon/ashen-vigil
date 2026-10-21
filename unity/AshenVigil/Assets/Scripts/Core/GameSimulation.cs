@@ -15,6 +15,7 @@ namespace AshenVigil.Core
         public readonly CombatSystem Combat;
         public readonly BossEncounter Boss;
         public readonly ExileStory Story;
+        public readonly FurnaceHazards Furnace;
         public ClothSimulation Cape=new ClothSimulation();
         public float Time;
         public bool Dead {get;private set;}
@@ -35,8 +36,8 @@ namespace AshenVigil.Core
 
         public GameSimulation(WorldData world,SaveData state=null)
         {
-            World=ExileWorld.Expand(BossWorld.Expand(world));State=Sanitize(state);RefreshSolids();Player=MakePlayer();
-            Combat=new CombatSystem(this);Boss=new BossEncounter(this);Story=new ExileStory(this);Region=World.RegionAt(Player.Center,Player.Feet);
+            World=FurnaceWorld.Expand(ExileWorld.Expand(BossWorld.Expand(world)));State=Sanitize(state);RefreshSolids();Player=MakePlayer();
+            Combat=new CombatSystem(this);Boss=new BossEncounter(this);Story=new ExileStory(this);Furnace=new FurnaceHazards(this);Region=World.RegionAt(Player.Center,Player.Feet);
         }
         SaveData Sanitize(SaveData s)
         {
@@ -46,7 +47,7 @@ namespace AshenVigil.Core
             s.equipped=s.equipped??new Equipment();
             s.inventory.RemoveAll(id=>Array.Find(World.items,i=>i.id==id)==null);
             s.opened.RemoveAll(id=>Array.Find(World.objects,o=>o.id==id)==null);
-            s.flags.RemoveAll(id=>id!="dungeon-open"&&id!="shortcut-open"&&id!="bell-rung"&&id!=BossEncounter.RoadFlag&&id!=BossEncounter.VictoryFlag&&id!=ExileStory.Exiled&&id!=ExileStory.Gift);
+            s.flags.RemoveAll(id=>id!="dungeon-open"&&id!="shortcut-open"&&id!="bell-rung"&&id!=BossEncounter.RoadFlag&&id!=BossEncounter.VictoryFlag&&id!=ExileStory.Exiled&&id!=ExileStory.Gift&&id!=FurnaceWorld.Complete);
             s.finished=s.flags.Contains(BossEncounter.VictoryFlag);
             s.visited.RemoveAll(id=>Array.Find(World.regions,r=>r.id==id)==null);
             if(Array.Find(World.objects,o=>o.id==s.checkpoint&&o.type=="flame")==null)s.checkpoint=null;
@@ -216,6 +217,7 @@ namespace AshenVigil.Core
             float targetLean=Maths.Clamp(p.vx/1700+(p.vx-oldVX)/dt/18000,-.32f,.32f);
             p.lean+=(targetLean-p.lean)*(1-(float)Math.Exp(-dt*12));
             if(p.y>World.height){Die();return;}
+            Furnace.Update(dt);if(Dead)return;
             Combat.Update(dt);if(Player!=p||Dead||Story.Active)return;
             Boss.Update(dt);if(Dead||Story.Active)return;
             Cape.Update(dt,Time,p,BodyPose.Traveler(p,Time).CapeAnchor(p),Solids);
@@ -225,7 +227,8 @@ namespace AshenVigil.Core
             Near=null;float closest=83;
             foreach(var o in World.objects)
             {
-                if(o.type!="flame"&&o.type!="chest"&&o.type!="key"&&o.type!="inscription"&&o.type!="door"&&o.type!="lever"&&o.type!="bell"&&o.type!="seal"&&o.type!="wizard"&&o.type!="return-rift"&&o.type!="exile-rift")continue;
+                if(o.type!="flame"&&o.type!="chest"&&o.type!="key"&&o.type!="inscription"&&o.type!="door"&&o.type!="lever"&&o.type!="bell"&&o.type!="seal"&&o.type!="wizard"&&o.type!="return-rift"&&o.type!="exile-rift"&&o.type!="furnace-bell"&&o.type!="furnace-return")continue;
+                if(o.type=="furnace-return"&&!State.flags.Contains(FurnaceWorld.Complete))continue;
                 if(o.type=="exile-rift"&&!Boss.Defeated&&!State.flags.Contains(ExileStory.Exiled))continue;
                 if(o.type=="chest"&&State.opened.Contains(o.id)||o.type=="key"&&State.inventory.Contains("dungeon-key"))continue;
                 float d=Math.Abs(o.x-p.Center);if(d<closest&&Math.Abs(o.y-p.Feet)<75){closest=d;Near=o;}
@@ -284,6 +287,12 @@ namespace AshenVigil.Core
             if(o.type=="wizard")Story.MeetWizard();
             if(o.type=="return-rift")Story.Return();
             if(o.type=="exile-rift"&&(Boss.Defeated||State.flags.Contains(ExileStory.Exiled)))Story.Arrive();
+            if(o.type=="furnace-return"&&State.flags.Contains(FurnaceWorld.Complete))Story.Arrive();
+            if(o.type=="furnace-bell")
+            {
+                if(!State.flags.Contains(FurnaceWorld.Complete)){State.flags.Add(FurnaceWorld.Complete);CollectWill(40);State.heals+=2;}
+                Emit("read","The furnace bell answers. The passage beside the last flame now returns to Maerun. The cloister is yours to revisit.","THE FIRE REMEMBERS");
+            }
             if(o.type=="flame")
             {
                 if(Player.action!=null||!Player.grounded)return;
@@ -294,6 +303,7 @@ namespace AshenVigil.Core
             {
                 State.opened.Add(o.id);
                 if(o.item=="healing-draught")State.heals+=Math.Max(1,o.count);
+                else if(o.item=="will-ember")CollectWill(35);
                 else
                 {
                     if(!State.inventory.Contains(o.item))State.inventory.Add(o.item);

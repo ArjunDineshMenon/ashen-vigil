@@ -8,7 +8,7 @@ namespace AshenVigil.Core
         public string id,type;
         public float home,health,maxHealth,cooldown=1,stun,deathTime,memory,lastSeenX,lastSeenY,jumpCooldown;
         public int serial;
-        public bool dead,running,willReleased;
+        public bool dead,running,willReleased,burning;
         public EnemyAttack attack;
         public ClothNode[] corpse;
     }
@@ -38,7 +38,8 @@ namespace AshenVigil.Core
                 {float h=s.Height(e.x+18),d=Math.Abs(h-e.floor);if(d<best){best=d;top=h;}}
                 float health=e.type=="axe"?155:e.type=="bow"?95:115;
                 float height=e.type=="axe"?102:94;
-                Enemies.Add(new Enemy{id=e.id,type=e.type,x=e.x,y=top-height,w=38,h=height,home=e.x,facing=-1,health=health,maxHealth=health});
+                bool burning=e.id.StartsWith("furnace-");if(burning){health*=1.45f;height*=1.08f;}
+                Enemies.Add(new Enemy{id=e.id,type=e.type,burning=burning,x=e.x,y=top-height,w=38,h=height,home=e.x,facing=-1,health=health,maxHealth=health});
             }
         }
         public bool Sanctuary(Body p)
@@ -66,7 +67,7 @@ namespace AshenVigil.Core
             return new Strike{x=origin.x,y=origin.y,ex=origin.x+Maths.Cos(angle)*reach*a.facing,ey=origin.y+Maths.Sin(angle)*reach,pad=7};
         }
         public static int PlayerDamage(GameSimulation game)
-        {var a=game.Player.action;int normal=(int)((game.State.equipped.sword=="rift-sword"?62:game.State.equipped.sword=="pilgrim-sword"?48:34)*SwordMotion.Get(a).damage);return normal*(a.empowered?4:1);}
+        {var a=game.Player.action;int normal=(int)((game.State.equipped.sword=="obsidian-sword"?78:game.State.equipped.sword=="rift-sword"?62:game.State.equipped.sword=="pilgrim-sword"?48:34)*SwordMotion.Get(a).damage);return normal*(a.empowered?4:1);}
         public static Strike? EnemyStrike(Enemy z)
         {
             var a=z.attack;if(a==null||a.move.id=="shot"||a.time<a.move.windup||a.time>=a.move.windup+a.move.active)return null;
@@ -88,6 +89,7 @@ namespace AshenVigil.Core
         void StartAttack(Enemy z,string id,int combo=0)
         {
             z.attack=new EnemyAttack{id=z.id+":"+(++z.serial),move=Array.Find(game.World.moves,m=>m.id==id),combo=combo,facing=z.facing,targetX=game.Player.Center,targetY=game.Player.y+32};
+            if(z.burning){var m=z.attack.move;z.attack.move=new Move{id=m.id,windup=m.windup,active=m.active,recovery=m.recovery,reach=m.reach*1.08f,damage=m.damage*1.25f,lunge=m.lunge*1.12f};}
             z.running=false;
         }
         void Hurt(Enemy z,int damage,int facing)

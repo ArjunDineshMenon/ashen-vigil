@@ -177,6 +177,16 @@ namespace AshenVigil.Unity
             if(attack!=null&&attack.time<attack.move.windup&&attack.time>attack.move.windup-.22f)
             {Local(z,pose,"tell","glow",hand,12,12,0,9);}
             // The HUD contains the single player health bar; hits read through recoil.
+            if(z.burning)
+            {
+                foreach(var part in parts.Values)if(part.enabled&&part.name!="shadow")part.color*=new Color(1,.62f,.40f,1);
+                for(int i=0;i<5;i++)
+                {
+                    float age=Mathf.Repeat(game.Time*.6f+i*.21f,1);
+                    var cinder=Piece("cinder-"+i,"solid",z.Center+Mathf.Sin(i*3+age*5)*18,z.Feet-15-age*z.h,2,4,0,1,1,12);
+                    cinder.color=new Color(1,.32f,.025f,Mathf.Sin(age*Mathf.PI));
+                }
+            }
         }
         static float AttackWeight(EnemyAttack a)
         {

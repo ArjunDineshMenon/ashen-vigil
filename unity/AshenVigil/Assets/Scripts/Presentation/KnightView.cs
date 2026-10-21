@@ -259,7 +259,7 @@ namespace AshenVigil.Unity
             ArtLibrary.Place(shadow,p.Center,p.Feet+1,p.w*(roll?1.6f:1.35f),7);shadow.color=new Color(0,0,0,p.grounded?.8f:.2f);
             trail.emitting=equipped&&SwordMotion.Active(a);if(dt==0)trail.emitting=false;
             if(roll||game.Dead||(!Application.isPlaying&&!trail.emitting))trail.Clear();
-            UpdateCape(game,roll||game.Dead);
+            UpdateCape(game,roll||game.Dead||game.Story.Active);
         }
         void UpdateCape(GameSimulation game,bool roll)
         {
