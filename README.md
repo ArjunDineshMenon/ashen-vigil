@@ -1,8 +1,8 @@
-# Ashen Vigil
+# Ashen Vigil 
 
 A keyboard-only, side-scrolling exploration game. Chapter I: **The Forsaken Graveyard**.
 
-The full graveyard includes traversal, relics, rest points and nine undead encounters. The traveler can walk, sprint, double jump, dodge and perform a two-stroke sword combo, with a simulated cloth cape. Unarmed, cleaver and bow enemies stalk the route; the Gatekeeper boss remains a later stage.
+The full graveyard includes traversal, relics, rest points and nine undead encounters. The traveler can walk, sprint, double jump, dodge and perform a two-stroke sword combo, with a simulated cloth cape. Unarmed, cleaver and bow enemies stalk the route; the Gatekeeper boss remains a later stage
 
 ## Unity / C# migration
 
