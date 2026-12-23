@@ -59,7 +59,7 @@ The opening now includes textured rocky terrain with real slopes, layered woodla
 
 The remaining areas continue that treatment: the Bellkeeper's ruined tower, ornate tomb and key pedestal; the Sunken Ossuary's carved burial walls, bone pits and torchlit descent; the candlelit Last Vigil; and the Gatekeeper's enormous pillars, swaying lanterns and sealed stone door. Routes, loot, checkpoints and saves are preserved. Resting flames and the opening sword courtyard remain safe.
 
-The title is a worn leather book cover; pause, inventory, map and graphics are parchment journal pages. Inscriptions, loot and messages are scrolls with warm paper, ink and rubric accents. Menus support arrows, Enter, Tab / Shift+Tab and Escape, with responsive layouts and reduced-motion support. The title artwork is menu decoration; gameplay still uses separate terrain and scenery assets.
+The title is a worn leather book cover pause, inventory, map and graphics are parchment journal pages. Inscriptions, loot and messages are scrolls with warm paper, ink and rubric accents. Menus support arrows, Enter, Tab / Shift+Tab and Escape, with responsive layouts and reduced-motion support. The title artwork is menu decoration; gameplay still uses separate terrain and scenery assets.
 
 See the [opening verification report](docs/CINEMATIC-UPGRADE.md), [remaining-area renders and checks](docs/DEPTHS-UPGRADE.md), and [artwork notes and prompts](docs/ARTWORK.md). Runtime artwork for the entire region, metadata, menu backdrop and interface materials totals 3,380,341 bytes (3.22 MiB). Sustained 60 fps on integrated graphics still needs a foreground laptop playtest.
 
